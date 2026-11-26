@@ -1,5 +1,7 @@
 # symptom-pattern-agent
 
+![Symptom Notebook: a synthetic 70-day diary with the symptom chart, the logging-progress ruler, and an answer to "What tends to come before my bad days?" computed by the statistics tools](docs/screenshot.jpg)
+
 A personal symptom-pattern agent for people tracking a chronic condition (long COVID, ME/CFS, migraine-like flares).
 You log your days in free text. You ask questions like *"what tends to come before my bad days?"* or *"did magnesium help?"*.
 The agent answers by **calling deterministic statistics tools**. It cites the specific days it used and remembers durable facts about you, recording where each fact came from.
@@ -247,7 +249,14 @@ python -m evals.power                                    # statistics study + po
 
 ## Deploy (public synthetic demo)
 
-`render.yaml` is a Render Blueprint: in the Render dashboard choose **New → Blueprint**, pick this repo, and it builds with `pip install -r requirements.txt` and serves `uvicorn spa.api:app`. Later pushes to `master` redeploy automatically. The free instance sleeps when idle, so the first load can take about 30–50 seconds.
+`render.yaml` is a Render Blueprint: in the Render dashboard choose **New → Blueprint**, pick this repo, and it builds with `pip install -r requirements.txt` and serves `uvicorn spa.api:app`. Later pushes to `master` redeploy automatically.
+
+**Keeping it awake.** A free Render instance sleeps after 15 minutes without traffic, and the next visitor then waits about 30–50 seconds. One always-on service fits within Render's 750 free hours a month, so the demo is kept warm with pings:
+
+1. **Primary: an uptime monitor.** Create a free HTTP monitor (for example on UptimeRobot) for `https://<your-service>.onrender.com/api/health` with a 5-minute interval. It also emails you if the demo goes down.
+2. **Backup: GitHub Actions.** `.github/workflows/keep-warm.yml` pings the same URL every 10 minutes. Set the repo variable `RENDER_URL` (Settings → Secrets and variables → Actions → Variables) to turn it on. GitHub can delay scheduled runs and pauses them after 60 days without repo activity, which is why it's only the backup.
+
+Pings hit `/api/health`, which creates no diary. They do let the hourly purge run even when no one visits, so inactive diaries are still deleted on schedule.
 
 The blueprint sets `SPA_PUBLIC_DEMO=1`, which turns on safeguards for anonymous traffic:
 

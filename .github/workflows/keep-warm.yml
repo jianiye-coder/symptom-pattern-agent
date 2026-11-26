@@ -1,0 +1,21 @@
+# Backup pinger that keeps the free Render instance from sleeping (Render sleeps after 15 min idle).
+# Set the repo variable RENDER_URL (Settings → Secrets and variables → Actions → Variables),
+# e.g. https://symptom-notebook.onrender.com. Without it this workflow does nothing.
+# GitHub can delay scheduled runs, so use an uptime monitor (see README) as the primary pinger.
+name: keep-warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.RENDER_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /api/health
+        run: curl -fsS --retry 3 --retry-delay 10 --max-time 90 "${{ vars.RENDER_URL }}/api/health"
