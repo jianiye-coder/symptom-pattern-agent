@@ -23,3 +23,17 @@ jobs:
         with:
           name: eval-results-${{ matrix.python-version }}
           path: evals/results/
+
+  # Deploy to Render only after tests pass on master. Needs the repo secret RENDER_DEPLOY_HOOK
+  # (Render dashboard -> service -> Settings -> Deploy Hook). Without it this job does nothing.
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK not set; skipping deploy"; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Render deploy triggered"
