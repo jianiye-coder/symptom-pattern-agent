@@ -44,9 +44,29 @@ METHODS = ("bonferroni", "bh", "maxt")
 METHOD = "bonferroni"
 SHIFT_MARGIN = 7  # rotations closer than this to 0 (mod N) are excluded: they would keep real lags aligned
 
+PRESSURE_DROP_HPA = 5.0
+HOT_DAY_C = 30.0
+HUMID_PCT = 80.0
+HIGH_STRESS = 7
+PERIMENSTRUAL = ("late_luteal", "menstrual")  # roughly 2 days before to 3 days after a period starts
+
 EXPOSURE_LABELS = {
     "high_exertion": f"high exertion (>= {HIGH_EXERTION}/10)",
     "short_sleep": f"short sleep (< {SHORT_SLEEP:g} h)",
+    "pressure_drop": f"barometric pressure drop (>= {PRESSURE_DROP_HPA:g} hPa vs previous day)",
+    "hot_day": f"hot day (max >= {HOT_DAY_C:g} C)",
+    "humid_day": f"humid day (>= {HUMID_PCT:g}% humidity)",
+    "cycle:perimenstrual": "perimenstrual days (2 days before to 3 days after a period starts)",
+    "cycle:luteal": "luteal phase (second half of the cycle)",
+    "high_stress": f"high stress (>= {HIGH_STRESS}/10)",
+}
+CONTEXT_EXPOSURES = {
+    "pressure_drop": lambda c: (c["pressure_change_hpa"] <= -PRESSURE_DROP_HPA) if "pressure_change_hpa" in c else None,
+    "hot_day": lambda c: (c["temp_max_c"] >= HOT_DAY_C) if "temp_max_c" in c else None,
+    "humid_day": lambda c: (c["humidity_pct"] >= HUMID_PCT) if "humidity_pct" in c else None,
+    "cycle:perimenstrual": lambda c: (c["cycle_phase"] in PERIMENSTRUAL) if c.get("cycle_phase") else None,
+    "cycle:luteal": lambda c: (c["cycle_phase"] in ("luteal", "late_luteal")) if c.get("cycle_phase") else None,
+    "high_stress": lambda c: (c["stress"] >= HIGH_STRESS) if isinstance(c.get("stress"), (int, float)) else None,
 }
 
 
@@ -90,6 +110,11 @@ def exposure_series(entries: list[Entry], ignore: Optional[list[str]] = None) ->
     if sl:
         series["short_sleep"] = sl
     n = len(entries)
+    for key, fn in CONTEXT_EXPOSURES.items():  # weather / cycle, only on days where the context is known
+        ser = {e.date: v for e in entries if (v := fn(e.context)) is not None}
+        k = sum(ser.values())
+        if len(ser) >= MIN_DAYS and 4 <= k <= 0.85 * len(ser):
+            series[key] = ser
     for kind in ("food", "med"):
         counts: Counter[str] = Counter()
         for e in entries:
@@ -103,6 +128,21 @@ def exposure_series(entries: list[Entry], ignore: Optional[list[str]] = None) ->
             }
     drop = {resolve_exposure(i, list(series)) for i in ignore_set}
     return {k: v for k, v in series.items() if k not in drop}
+
+
+SHORT_LABELS = {
+    "high_exertion": "high-effort days", "short_sleep": "short nights", "pressure_drop": "pressure drops",
+    "hot_day": "hot days", "humid_day": "humid days", "cycle:perimenstrual": "days around your period",
+    "cycle:luteal": "days in the second half of your cycle", "high_stress": "high-stress days",
+}
+
+
+def exposure_short(name: str) -> str:
+    """Plain wording for sentences ("a flare followed 6 of 16 short nights")."""
+    if name in SHORT_LABELS:
+        return SHORT_LABELS[name]
+    kind, _, item = name.partition(":")
+    return f"days with {item}" if item else name.replace("_", " ")
 
 
 def exposure_label(name: str) -> str:
@@ -132,6 +172,13 @@ def resolve_exposure(query: str, available: list[str]) -> Optional[str]:
         "high_exertion": {"exertion", "exercise", "exercising", "activity", "active", "walk", "walking", "workout",
                           "steps", "busy", "overdoing", "overdo", "high_exertion"},
         "short_sleep": {"sleep", "slept", "insomnia", "short_sleep"},
+        "pressure_drop": {"weather", "pressure", "barometric", "storm", "storms", "rain", "pressure_drop"},
+        "hot_day": {"heat", "hot", "temperature"},
+        "humid_day": {"humid", "humidity"},
+        "cycle:perimenstrual": {"period", "periods", "menstrual", "menstruation", "cycle", "hormones", "hormonal",
+                                "pms", "perimenstrual"},
+        "cycle:luteal": {"luteal"},
+        "high_stress": {"stress", "stressed", "stressful", "anxiety", "anxious", "high_stress"},
     }
     for key, words in aliases.items():
         if key in available and qw & words:

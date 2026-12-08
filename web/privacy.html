@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Symptom Notebook</title>
+<link rel="stylesheet" href="/static/report.css?v=4"></head>
+<body><article class="report">
+<header><div><h1>Privacy</h1><p class="sub">Symptom Notebook</p></div><div class="meta"><a href="/">Back to the notebook</a></div></header>
+<h2>What is stored</h2>
+<p>Your diary entries, the facts you ask the notebook to remember, the period start dates and supplements you enter, the days you flag, and what the specialists derive from them (patterns, hypotheses, plan items, saved paper references). If you add a city, its coordinates are stored so daily weather can be fetched.</p>
+<h2>Where it goes</h2>
+<ul>
+<li><b>Weather</b>: only your city's coordinates and dates are sent to Open-Meteo. No diary content.</li>
+<li><b>Research</b>: only fixed topic queries (for example "barometric pressure and headache") are sent to PubMed and Semantic Scholar. No diary content and nothing that identifies you.</li>
+<li><b>Language model</b>: if the operator connects one, diary text is sent to that provider to read your entries and answer questions. The public demo uses no external model.</li>
+</ul>
+<p>Nothing is sold or shared for advertising. There are no third-party trackers.</p>
+<h2>Your controls</h2>
+<p>Settings → <b>Export my data</b> downloads everything as JSON. <b>Delete everything</b> permanently removes your diary and, if you have one, your account. Guest diaries on the public demo are deleted after 24 hours without activity.</p>
+<h2>Security</h2>
+<p>Passwords are stored as salted scrypt hashes. Sessions use an httpOnly cookie; only a hash of the session token is stored.</p>
+<h2>Not a medical service</h2>
+<p>The notebook organizes what you record and points out patterns worth raising with a clinician. It does not diagnose, and it never advises starting, stopping or changing a medication or supplement. It is not a HIPAA-covered service; do not use the public demo for real health information.</p>
+</article></body></html>

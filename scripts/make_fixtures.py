@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from spa.synth import PERSONAS, TRUTH, generate  # noqa: E402
+from spa.synth import PERSONAS, TRUTH, generate, generate_with_meta  # noqa: E402
 
 SEEDS = {p: list(range(5)) for p in PERSONAS}
 SEEDS["null"] = list(range(10))
@@ -32,6 +32,9 @@ def main() -> None:
                 str(s): [e.model_dump(mode="json", exclude_defaults=True) for e in generate(persona, s)] for s in seeds
             },
         }
+        starts = {str(s): generate_with_meta(persona, s)[1]["cycle_starts"] for s in seeds}
+        if any(starts.values()):
+            doc["cycle_starts"] = starts
         (out / f"{persona}.json").write_text(json.dumps(doc, separators=(",", ":")))
         print(f"wrote {persona}: seeds {seeds}")
 

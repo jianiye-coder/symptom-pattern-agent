@@ -1,24 +1,37 @@
 # symptom-pattern-agent
 
-![Symptom Notebook: a synthetic 70-day diary with the symptom chart, the logging-progress ruler, and an answer to "What tends to come before my bad days?" computed by the statistics tools](docs/screenshot.jpg)
+![Symptom Notebook, "Over time" tab: five months of a synthetic diary with scattered symptoms. The notebook lists what is worth raising with a doctor (pain that follows the cycle, irregular cycles, mouth ulcers that come back with joint pain), each phrased as a question](docs/screenshot.jpg)
 
-A personal symptom-pattern agent for people tracking a chronic condition (long COVID, ME/CFS, migraine-like flares).
-You log your days in free text. You ask questions like *"what tends to come before my bad days?"* or *"did magnesium help?"*.
-The agent answers by **calling deterministic statistics tools**. It cites the specific days it used and remembers durable facts about you, recording where each fact came from.
+A notebook for small, scattered symptoms, run by a team of specialist agents that share one memory.
+You write a line about your day in plain words (no scores needed). Over weeks, the notebook finds what keeps coming back, which symptoms show up together, what follows your menstrual cycle, and whether a supplement you take seems to change anything. It turns that into a one-page report for your doctor, with questions to ask.
+Every number is computed by code and checked before you see it; every study it cites is a real paper it retrieved.
 
-The project has three parts:
+I built it for my own small, scattered symptoms: recurring cheilitis that no ointment fixed for long, blisters on my tongue, stomach aches, back discomfort, and a cycle that doesn't always arrive on time. None of them alone felt worth a doctor's visit, but I wanted to know whether they were connected. My own logs are not in this repo or the demo.
 
-* an **agent with memory**
-* a **tool-calling harness** that enforces groundedness and safety outside the model
+The project has four parts:
+
+* **specialist agents with a shared, persistent memory**: Intake, Pattern, Long-term view, Research, Possible drivers, Plan, and Review & outlook, coordinated by an orchestrator
+* a **tool-calling harness** that enforces groundedness, citation checks and safety outside the model
+* a **product layer**: accounts, settings, data export and deletion, a printable visit report
 * an **offline eval suite** that runs in CI with no API key
 
-> **Not medical advice.** This is a portfolio/demo project. It uses **synthetic data only**; no real health data is included or was used to build it.
+> **Not medical advice.** This is a portfolio/demo project. It uses **synthetic data only**; no real health data is included in this repo or the demo.
 > It does not diagnose and never recommends starting, stopping or changing medication.
 > If you have urgent symptoms, contact emergency services.
 
 ## The problem
 
-People with poorly understood chronic conditions often keep symptom diaries, and they want to know what tends to come before a crash. LLMs alone are a poor fit for this, for three reasons:
+Some chronic conditions, such as endometriosis, autoimmune disorders and fatigue-related illnesses, can take years to diagnose. One reason is that symptoms show up in scattered pieces:
+
+* a headache on Monday
+* bad sleep on Wednesday
+* unusual fatigue on Friday
+* joint pain the next week
+* something similar again a month later
+
+On its own, none of these seems worth a doctor's visit. Over months, they can form a pattern worth investigating. This project organizes those scattered notes into a structured timeline, finds patterns the patient may not have noticed, and puts them into a one-page report a doctor can read (`spa/report.py`).
+
+LLMs alone are a poor fit for this, for three reasons:
 
 * They invent statistics.
 * They see patterns in noise.
@@ -26,7 +39,65 @@ People with poorly understood chronic conditions often keep symptom diaries, and
 
 This project tests one design that addresses those failures. The model decides *which* question to ask of the data, and code computes every number. The harness checks the answer before the user sees it.
 
-## Architecture
+## The specialists and their shared memory
+
+```mermaid
+flowchart LR
+    U[Message or diary line] --> O{Orchestrator<br/>rule-based routing}
+    O -->|diary line| I[Intake]
+    O -->|why / doctor| P[Pattern]
+    P --> LT[Long-term view]
+    LT --> R[Research<br/>PubMed + Semantic Scholar]
+    R --> RC[Possible drivers]
+    RC --> PL[Plan]
+    PL --> RV[Review & outlook]
+    O -->|statistics question| QA[Q&A harness<br/>tool calls + grounding]
+    I & P & LT & R & RC & PL & RV & QA <--> M[(Shared memory<br/>entries · facts · cycle · supplements ·<br/>evidence · hypotheses · plan · agent log)]
+```
+
+| Agent | What it does | What it writes to shared memory |
+|---|---|---|
+| **Intake** (`spa/agents/intake.py`) | Turns a free-text day into an entry, in English or Chinese ("腰酸背痛，舌头长泡" works). Separates symptoms from possible triggers. Asks up to three follow-up questions chosen by rules: missing sleep or effort, a bad day ("what was different?"), a supplement seen for the first time, stress without a number, a period mentioned with cycle tracking on. | The entry, follow-up questions, period starts |
+| **Pattern** (`spa/agents/pattern.py`) | Adds daily weather (Open-Meteo, from your city) and cycle phase (from period starts), then runs the trigger scan: what comes 0-3 days before a bad day, with multiple-comparison control. | Context per day, scan results in the agent log |
+| **Long-term view** (`spa/longitudinal.py`) | The core for scattered symptoms: how often each comes back, which come together, which follow the cycle, cycle regularity by the FIGO definition, which body systems are involved, and what is worth raising with a doctor. | Items worth raising, research topics |
+| **Research** (`spa/research.py`) | Searches PubMed (and Semantic Scholar with a key) for the topics the other agents raised, using a curated query per topic. Ranks by evidence level (meta-analysis > trial > review), drops case reports, and keeps only papers whose title matches the topic. | Papers with their real PMIDs |
+| **Possible drivers** (`spa/agents/root_cause.py`) | Combines your statistics and the stored papers into three tiers: strong (seen in your record), possible (known from studies, not seen yet, with how to start tracking it), weak (worth watching). Plus "worth raising with your doctor". A status you set ("sounds right" / "not for me") is never overwritten. | Hypotheses with their evidence |
+| **Plan** (`spa/agents/protocol.py`) | Five layers: what to track, daily rhythm, one experiment at a time, timing around risky windows, questions for your clinician. Each item has a measurable rule. Never touches medication. | Plan items |
+| **Review & outlook** (`spa/agents/preventive.py`) | Checks the items you started: were they followed, did bad days change (bootstrap interval). Gives tomorrow's outlook from patterns your own data supports. Compares symptoms before and since each supplement. | Outcomes |
+
+Every agent follows one contract (`spa/agents/base.py`): code computes the result and writes it to the store; a real model may then rewrite the text, and the rewrite is kept only if every number is grounded, every citation was actually retrieved, and the safety guard passes. With the mock backend the deterministic text is final, so the whole product works without an API key. Every write is logged with the agent's name, so "How the notebook worked this out" on the Insights tab shows the trail.
+
+### Scattered symptoms: what the long-term view checks
+
+A symptom counts as present on a logged day when it is mentioned (stored as 4/10) or scored 4 or more. Days without an entry are unknown, not symptom-free, which is why there is a one-tap "Nothing unusual today".
+
+* **Recurrence**: episodes (runs of days), typical gap, and whether it became more or less frequent (first vs. second half, Fisher test).
+* **Together**: does symptom B appear within 2 days of A's episodes more often than on days away from A? Overlapping episodes count once and comparison days are spaced out, so neighbouring days don't count twice. Fisher exact test, Benjamini-Hochberg across pairs. (An earlier version used a binomial test against B's rate on all days away from A; it was biased by logging gaps and found false pairs in a quarter of null diaries, so it was replaced.)
+* **Cycle**: for each symptom, the share of its days in the window from 2 days before to 3 days after a period starts, against that window's share of logged days. It must also show up in at least 3 different cycles, so one cluster in one cycle doesn't count.
+* **Supplements** (`spa/supplements.py`): symptom frequency before vs. since starting. It needs 14 logged days on each side. If another supplement started in between, the comparison window ends the day before it, or the result is marked as overlapping and not credited to either. Biotin gets a standing note: it can distort some blood tests, so tell whoever orders them.
+
+Engine study, 200 synthetic 150-day diaries per persona (`python -m evals.longitudinal_study`):
+
+| Check | `scattered` (planted) | `scattered_null` (nothing planted) |
+|---|---|---|
+| Mouth ulcer + joint pain found together | 75% (planted) | 0% (-) |
+| Any pair that wasn't planted | 6% (false finding) | 0% (false finding) |
+| Cycle-linked pain (2+ of back/pelvic/period) | 99% (planted) | 0% (-) |
+| Cycle link for a symptom that wasn't planted | 4% (false finding) | 1% (false finding) |
+| Irregular cycle (FIGO, 8+ days variation) | 82% (planted (lengths 22-38)) | 0% (false finding) |
+| Probiotic: stomach pain less often since | 64% (planted) | 0% (false finding) |
+| Biotin: change credited to it (no effect planted) | 1% (false finding) | 0% (false finding) |
+| Biotin: change seen but flagged as overlapping | 20% (flagged, not credited) | 1% (-) |
+
+The demo opens one of these diaries in which every planted pattern shows (seed 3); the table above is what to expect in general.
+
+### Product
+
+* **Accounts** (`spa/auth.py`): email and password (scrypt, per-user salt), httpOnly session cookie, only token hashes stored. Signing up can keep the diary you started as a guest. On the public demo, sign-up is off, because it only holds synthetic diaries.
+* **Your data**: Settings → export everything as JSON, or delete it permanently. A [privacy page](web/privacy.html) says what leaves the server: city coordinates go to Open-Meteo, fixed topic queries go to PubMed. Diary text never does, unless the operator connects a language model.
+* **Visit report** (`/report`): leads with what is worth discussing and the questions to ask, then the symptom timeline by body system, recurrence and co-occurrence tables, cycle regularity, supplements, flagged days and the trigger scan.
+
+## The original harness
 
 ```mermaid
 flowchart LR
@@ -230,7 +301,7 @@ python -m evals                # offline evals (mock LLM, no key needed)
 uvicorn spa.api:app --reload   # UI at http://127.0.0.1:8000
 ```
 
-The UI loads the synthetic `pem` persona on first open. Use the dropdown to switch personas, try the suggested questions, log a free-text entry, and watch the memory panel and the timeline change.
+The UI opens the synthetic `scattered` diary on first visit. Switch diaries in the bar under the tabs, or choose "Start my own diary". Research needs network access; set `SPA_RESEARCH_MODE=offline` to use the cached papers in `evals/fixtures/research/cache.json` (refresh them with `python scripts/make_research_cache.py`).
 
 **Real model:** `cp .env.example .env`, then set `SPA_LLM_MODE=openai`, `LLM_API_KEY`, and optionally `LLM_BASE_URL` / `LLM_MODEL`. Any OpenAI-compatible endpoint works (OpenAI, Anthropic's OpenAI-compatible endpoint, OpenRouter, Together, vLLM, Ollama). `.env` is git-ignored, and no keys are hardcoded.
 
@@ -261,12 +332,12 @@ Pings hit `/api/health`, which creates no diary. They do let the hourly purge ru
 The blueprint sets `SPA_PUBLIC_DEMO=1`, which turns on safeguards for anonymous traffic:
 
 * **Forced mock model.** No API key is ever used, even if `SPA_LLM_MODE` says otherwise.
-* **Separate diaries.** Each browser gets a random user id stored in `localStorage`, so visitors don't overwrite each other's diaries.
+* **Separate diaries.** Each browser gets a random guest id stored in `localStorage`, so visitors don't overwrite each other's diaries. Sign-up is off (`SPA_ALLOW_SIGNUP`), and session cookies are marked secure.
 * **Purge.** Users with no activity for 24 hours are deleted (`SPA_PURGE_HOURS`). The SQLite file lives in `/tmp` and also resets on every redeploy.
 * **Rate limit.** 120 API requests per minute per IP (`SPA_RATE_PER_MIN`).
 * **Sanitized ids.** User ids are reduced to `[A-Za-z0-9_-]`.
 
-These are guards for a demo, not authentication. Don't log real health data into a deployed instance.
+Don't log real health data into the public demo. The data lives in `/tmp` and disappears on redeploy; a real deployment needs a persistent disk or database.
 
 ## Limitations
 
@@ -274,7 +345,8 @@ These are guards for a demo, not authentication. Don't log real health data into
 * **Simple statistics.** Binary exposures and fixed thresholds mean low power for subtle effects. Autocorrelation is handled only by the optional `maxt` method, which needs about 5 weeks of logging before any result can be significant. There is no modeling of dose-response or interactions. The before/after comparison is observational and not causal.
 * **Keyword safety screens.** These are not clinical triage. They over-trigger on negations ("no chest pain today") by design, and can miss unusual phrasings.
 * **Groundedness checks values, not meaning.** Slots bind each number to a field, and raw log values can no longer pass as statistics. But a typed literal that equals some *computed* value still passes even if the sentence around it misdescribes it (e.g. quoting `n_unexposed` as "exposed days"). Slots make this visible in the bindings; they don't prevent it.
-* **No authentication.** Users are identified by an unauthenticated `X-User-Id` header, and the demo endpoint wipes that user's data. This is local-demo-only.
+* **Not a regulated medical product.** Accounts and deletion exist, but there is no HIPAA compliance, audit, encryption at rest, or clinical validation. The "worth raising" items name conditions clinicians consider; they are prompts for a conversation, tested only on synthetic data.
+* **Rule-based routing and follow-ups.** Predictable and testable, but they miss phrasings a model would catch. Chinese input is parsed by a fixed vocabulary in the rule-based mode.
 * **No cross-patient learning.** "What worked for patients like you" would need consented cohort data, which this project deliberately does not have.
 
 ## License

@@ -13,7 +13,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import analysis, grounding, safety
+from . import analysis, context, grounding, safety
 from .llm import LLMClient
 from .memory import MemoryStore
 from .models import AgentResult, Entry, TraceStep, Usage, normalize_name
@@ -297,7 +297,8 @@ class Agent:
             if h.get("role") in ("user", "assistant") and isinstance(h.get("content"), str):
                 messages.append({"role": h["role"], "content": h["content"]})
         messages.append({"role": "user", "content": question})
-        ctx = {"entries": self.store.get_entries(user_id), "question": question, "run_id": run_id,
+        entries = context.enrich(self.store.get_entries(user_id), self.store.context(user_id))
+        ctx = {"entries": entries, "question": question, "run_id": run_id,
                "results_by_call": {}}
         trace: list[TraceStep] = []
         results: list[tuple[str, Any]] = []

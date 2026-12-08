@@ -14,7 +14,10 @@ from typing import Optional
 from pydantic import ValidationError
 
 from .llm import LLMClient, MockLLM
-from .models import SYMPTOM_SYNONYMS, Entry, ExtractedEntry
+from .models import SYMPTOM_SYNONYMS, Entry, ExtractedEntry, normalize_name
+from .taxonomy import NOTHING_UNUSUAL, PERIOD_START, ZH_NEGATIONS, ZH_SYNONYMS
+
+PRESENT_DEFAULT = 4  # severity for a symptom that is mentioned but not scored
 
 KNOWN_FOODS = [
     "red wine", "white wine", "wine", "beer", "alcohol", "coffee", "espresso", "tea", "chocolate", "cheese",
@@ -25,8 +28,16 @@ KNOWN_MEDS = [
     "magnesium", "vitamin d", "vitamin b12", "b12", "multivitamin", "coq10", "melatonin", "ibuprofen",
     "acetaminophen", "paracetamol", "ldn", "low dose naltrexone", "antihistamine", "electrolytes", "iron",
     "omega-3", "fish oil", "sumatriptan", "propranolol", "nac",
+    "biotin", "probiotics", "probiotic", "vitamin c", "vitamin b complex", "b complex", "vitamin e", "zinc",
+    "folic acid", "collagen", "calcium",
 ]
-MED_ALIASES = {"b12": "vitamin b12", "low dose naltrexone": "ldn", "paracetamol": "acetaminophen", "fish oil": "omega-3"}
+MED_ALIASES = {"b12": "vitamin b12", "low dose naltrexone": "ldn", "paracetamol": "acetaminophen", "fish oil": "omega-3",
+               "probiotics": "probiotic", "b complex": "vitamin b complex"}
+# Chinese supplement / medication names -> canonical English name
+ZH_MEDS = {"益生菌": "probiotic", "生物素": "biotin", "维生素c": "vitamin c", "维生素d": "vitamin d", "维生素b12": "vitamin b12",
+           "复合维生素b": "vitamin b complex", "维生素b": "vitamin b complex", "复合维生素": "multivitamin",
+           "维生素e": "vitamin e", "镁": "magnesium", "锌": "zinc", "铁剂": "iron", "补铁": "iron", "鱼油": "omega-3",
+           "褪黑素": "melatonin", "叶酸": "folic acid", "胶原蛋白": "collagen", "钙片": "calcium", "布洛芬": "ibuprofen"}
 WORD_NUM = {
     "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
     "eight": 8, "nine": 9, "ten": 10,
@@ -49,23 +60,34 @@ def _num(tok: str) -> float:
     return float(WORD_NUM[tok]) if tok in WORD_NUM else float(tok)
 
 
-def rule_extract(text: str) -> ExtractedEntry:
+def _sym_alt(extra: tuple[str, ...]) -> tuple[str, dict[str, str]]:
+    """Regex alternation over built-in symptom names plus the user's own (e.g. 'cheilitis', 'lip swelling')."""
+    names = dict(SYMPTOM_SYNONYMS)
+    for x in extra:
+        k = re.sub(r"\s+", " ", x.strip().lower())
+        if k and re.fullmatch(r"[a-z][a-z \-']{1,40}", k):
+            names.setdefault(k, normalize_name(k))
+    return "|".join(re.escape(s) for s in sorted(names, key=len, reverse=True)), names
+
+
+def rule_extract(text: str, extra_symptoms: tuple[str, ...] = ()) -> ExtractedEntry:
     t = " " + text.lower().replace("’", "'") + " "
     symptoms: dict[str, int] = {}
+    alt, syn = _sym_alt(tuple(extra_symptoms))
     # "fatigue 7/10", "fatigue: 7", "fatigue was 7", "brain fog at 5"
-    for m in re.finditer(rf"\b({_SYM_ALT})\b\s*(?:was|is|at|of|:|=|-)?\s*(\d{{1,2}})(?:\s*/\s*10)?\b", t):
+    for m in re.finditer(rf"\b({alt})\b\s*(?:was|is|at|of|:|=|-)?\s*(\d{{1,2}})(?:\s*/\s*10)?\b", t):
         v = int(m.group(2))
         if v <= 10:
-            symptoms.setdefault(SYMPTOM_SYNONYMS[m.group(1)], v)
+            symptoms.setdefault(syn[m.group(1)], v)
     # "7/10 fatigue"
-    for m in re.finditer(rf"\b(\d{{1,2}})\s*/\s*10\s+({_SYM_ALT})\b", t):
-        symptoms.setdefault(SYMPTOM_SYNONYMS[m.group(2)], int(m.group(1)))
+    for m in re.finditer(rf"\b(\d{{1,2}})\s*/\s*10\s+({alt})\b", t):
+        symptoms.setdefault(syn[m.group(2)], int(m.group(1)))
     # "severe headache", "mild fatigue"
-    for m in re.finditer(rf"\b({'|'.join(INTENSITY)})\s+({_SYM_ALT})\b", t):
-        symptoms.setdefault(SYMPTOM_SYNONYMS[m.group(2)], INTENSITY[m.group(1)])
+    for m in re.finditer(rf"\b({'|'.join(INTENSITY)})\s+({alt})\b", t):
+        symptoms.setdefault(syn[m.group(2)], INTENSITY[m.group(1)])
     # "no headache"
-    for m in re.finditer(rf"\bno\s+({_SYM_ALT})\b", t):
-        symptoms.setdefault(SYMPTOM_SYNONYMS[m.group(1)], 0)
+    for m in re.finditer(rf"\bno\s+({alt})\b", t):
+        symptoms.setdefault(syn[m.group(1)], 0)
 
     sleep: Optional[float] = None
     m = re.search(
@@ -101,14 +123,84 @@ def rule_extract(text: str) -> ExtractedEntry:
             canon = MED_ALIASES.get(med, med)
             if canon not in meds and not any(canon in x for x in meds):
                 meds.append(canon)
+    low_text = text.lower()
+    for zh in sorted(ZH_MEDS, key=len, reverse=True):
+        canon = ZH_MEDS[zh]
+        if zh in low_text and canon not in meds and not any(canon in x for x in meds):
+            if not (zh == "维生素b" and "维生素b12" in low_text):
+                meds.append(canon)
+    if "multivitamin" in meds and any(m.startswith("vitamin b complex") for m in meds) and "复合维生素b" in low_text:
+        meds.remove("multivitamin")
+    unrated: list[str] = []
+    # symptoms named without a score ("tongue blister", "back ache"): present, default severity
+    for m in re.finditer(rf"\b({alt})\b", t):
+        key = syn[m.group(1)]
+        if key not in symptoms and not re.search(r"\b(no|not|without|less)\s+$", t[max(0, m.start() - 9):m.start()]):
+            symptoms[key] = PRESENT_DEFAULT
+            unrated.append(key)
+    zh_sym, zh_sleep = _zh_extract(text)
+    for k, v in zh_sym.items():
+        if k not in symptoms:
+            symptoms[k] = PRESENT_DEFAULT if v is None else v
+            if v is None:
+                unrated.append(k)
+    if sleep is None:
+        sleep = zh_sleep
+    low = text.lower()
     return ExtractedEntry(symptoms=symptoms, sleep_hours=sleep, exertion=exertion, foods=foods, meds=meds,
-                          notes=text.strip()[:500])
+                          notes=text.strip()[:500], unrated=unrated,
+                          period_started=any(p in low for p in PERIOD_START),
+                          nothing_unusual=not symptoms and any(p in low for p in NOTHING_UNUSUAL))
+
+
+ZH_NUM = {"一": 1, "两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+          "半": 0.5}
+
+
+def _zh_num(tok: str) -> Optional[float]:
+    if re.fullmatch(r"\d+(?:\.\d+)?", tok):
+        return float(tok)
+    if tok.endswith("半") and tok[:-1] in ZH_NUM:
+        return ZH_NUM[tok[:-1]] + 0.5
+    return float(ZH_NUM[tok]) if tok in ZH_NUM else None
+
+
+def _zh_extract(text: str) -> tuple[dict[str, Optional[int]], Optional[float]]:
+    """Chinese symptom names (no word boundaries in Chinese, so plain substring search, longest first),
+    an optional score right after ("头痛6", "胃疼 5分"), and negation right before ("没有头痛" -> 0)."""
+    out: dict[str, Optional[int]] = {}
+    taken: list[tuple[int, int]] = []
+    for name in sorted(ZH_SYNONYMS, key=len, reverse=True):
+        for m in re.finditer(re.escape(name), text):
+            a, b = m.span()
+            if any(a < y and x < b for x, y in taken):
+                continue
+            taken.append((a, b))
+            key = ZH_SYNONYMS[name]
+            before = text[max(0, a - 2):a]
+            if any(before.endswith(n) for n in ZH_NEGATIONS):
+                out.setdefault(key, 0)
+                continue
+            num = re.match(r"\s*(?:[:：]|是|有|大概|约)?\s*(\d{1,2})(?:\s*/\s*10|分)?", text[b:])
+            val = int(num.group(1)) if num and int(num.group(1)) <= 10 else None
+            if out.get(key) is None:
+                out[key] = val
+    sleep = None
+    m = re.search(r"睡了?\s*(?:大概|约|只)?\s*(\d+(?:\.\d+)?|[一两二三四五六七八九十])\s*个?\s*(半)?\s*(?:小时|h)",
+                  text)
+    if m and _zh_num(m.group(1)) is not None:
+        sleep = _zh_num(m.group(1)) + (0.5 if m.group(2) else 0)
+    return out, sleep
 
 
 EXTRACTION_PROMPT = """You convert a person's free-text daily health log into JSON.
 Return ONLY a JSON object with keys:
   symptoms: object mapping symptom name (lowercase, e.g. fatigue, brain_fog, headache, pain, nausea, dizziness) to severity 0-10.
             Map words: mild=3, moderate=5, bad=7, severe=8, terrible=9; "no X" = 0. Only include symptoms mentioned.
+  unrated: list of symptom names that were mentioned without any score or intensity word (give them severity 4)
+  period_started: true only if the person says their period started today
+  nothing_unusual: true if they say there was nothing to report
+  Symptoms may be written in Chinese (e.g. 腰酸背痛 = back_pain, 舌头长泡 = mouth_ulcer, 胃疼 = stomach_pain).
   sleep_hours: number or null
   exertion: integer 0-10 or null (bed all day=1, short walk=4, busy day/run/lots of walking=7, hike/gym/moving=8;
             steps: <3k=1, 3-6k=3, 6-10k=5, 10-15k=7, >=15k=9)
@@ -118,8 +210,11 @@ Return ONLY a JSON object with keys:
 Do not infer anything that is not stated. Do not add diagnoses."""
 
 
-def llm_extract(text: str, llm: LLMClient) -> tuple[ExtractedEntry, dict]:
-    messages = [{"role": "system", "content": EXTRACTION_PROMPT}, {"role": "user", "content": text}]
+def llm_extract(text: str, llm: LLMClient, extra_symptoms: tuple[str, ...] = ()) -> tuple[ExtractedEntry, dict]:
+    prompt = EXTRACTION_PROMPT
+    if extra_symptoms:
+        prompt += "\nThis person also tracks these symptoms by name: " + ", ".join(extra_symptoms) + ".\n"
+    messages = [{"role": "system", "content": prompt}, {"role": "user", "content": text}]
     meta = {"attempts": 0, "errors": []}
     for _ in range(2):
         meta["attempts"] += 1
@@ -136,14 +231,19 @@ def llm_extract(text: str, llm: LLMClient) -> tuple[ExtractedEntry, dict]:
             ]
     # fall back to the deterministic parser rather than failing the user's log
     meta["fallback"] = "rule_based"
-    return rule_extract(text), meta
+    return rule_extract(text, extra_symptoms), meta
 
 
-def extract_entry(text: str, date: dt.date, llm: LLMClient) -> tuple[Entry, dict]:
+def extract_entry(text: str, date: dt.date, llm: LLMClient, extra_symptoms: tuple[str, ...] = ()) -> tuple[Entry, dict]:
+    extra_symptoms = tuple(extra_symptoms)
     if isinstance(llm, MockLLM):
-        ex, meta = rule_extract(text), {"backend": "rule_based"}
+        ex, meta = rule_extract(text, extra_symptoms), {"backend": "rule_based"}
     else:
-        ex, meta = llm_extract(text, llm)
+        ex, meta = llm_extract(text, llm, extra_symptoms)
         meta["backend"] = "llm"
-    entry = Entry(date=date, raw_text=text, **ex.model_dump())
+    d = ex.model_dump()
+    unrated = d.pop("unrated")
+    meta["period_started"] = d.pop("period_started")
+    meta["nothing_unusual"] = d.pop("nothing_unusual")
+    entry = Entry(date=date, raw_text=text, **d, context={"unrated": unrated} if unrated else {})
     return entry, meta

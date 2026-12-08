@@ -12,7 +12,7 @@
     {"id": "x05", "text": "Brain fog: 6. Pain: 5. Slept about 7 hours. Short walk around the block. Took ibuprofen for the aches.",
      "gold": {"symptoms": {"brain_fog": 6, "pain": 5}, "sleep_hours": 7, "exertion": 4, "foods": [], "meds": ["ibuprofen"]}},
     {"id": "x06", "text": "mild fatigue, moderate joint pain. slept 8h. light yoga. eggs and fruit, coffee. magnesium and b12.",
-     "gold": {"symptoms": {"fatigue": 3, "pain": 5}, "sleep_hours": 8, "exertion": 4, "foods": ["eggs", "fruit", "coffee"], "meds": ["magnesium", "vitamin b12"]}},
+     "gold": {"symptoms": {"fatigue": 3, "joint_pain": 5}, "sleep_hours": 8, "exertion": 4, "foods": ["eggs", "fruit", "coffee"], "meds": ["magnesium", "vitamin b12"]}},
     {"id": "x07", "text": "exertion 8/10 - moved house basically. fatigue was 6. slept six hours. pizza and beer.",
      "gold": {"symptoms": {"fatigue": 6}, "sleep_hours": 6, "exertion": 8, "foods": ["pizza", "beer"], "meds": []}},
     {"id": "x08", "text": "dizzy when standing, dizziness 5/10, fatigue 6/10. 3000 steps. electrolytes helped a bit. rice, chicken.",

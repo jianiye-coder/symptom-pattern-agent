@@ -1,0 +1,26 @@
+{
+  "generated_at": "2026-12-08T02:59:03+00:00",
+  "n_per_persona": 200,
+  "rates": {
+    "scattered": {
+      "ulcer_joint_pair": 0.75,
+      "any_unplanted_pair": 0.055,
+      "cyclic_pain_2plus": 0.99,
+      "unplanted_cyclic": 0.045,
+      "irregular_cycle": 0.82,
+      "probiotic_stomach_less": 0.635,
+      "biotin_any_change": 0.01,
+      "biotin_confounded": 0.205
+    },
+    "scattered_null": {
+      "ulcer_joint_pair": 0.0,
+      "any_unplanted_pair": 0.005,
+      "cyclic_pain_2plus": 0.005,
+      "unplanted_cyclic": 0.01,
+      "irregular_cycle": 0.0,
+      "probiotic_stomach_less": 0.0,
+      "biotin_any_change": 0.005,
+      "biotin_confounded": 0.01
+    }
+  }
+}

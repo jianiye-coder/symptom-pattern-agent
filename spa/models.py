@@ -7,31 +7,10 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from .taxonomy import EN_SYNONYMS, SYMPTOMS
+
 # Canonical symptom names and the free-text synonyms that map onto them.
-SYMPTOM_SYNONYMS: dict[str, str] = {
-    "fatigue": "fatigue",
-    "tired": "fatigue",
-    "tiredness": "fatigue",
-    "exhaustion": "fatigue",
-    "exhausted": "fatigue",
-    "energy crash": "fatigue",
-    "brain fog": "brain_fog",
-    "brain_fog": "brain_fog",
-    "fog": "brain_fog",
-    "foggy": "brain_fog",
-    "headache": "headache",
-    "migraine": "headache",
-    "head pain": "headache",
-    "pain": "pain",
-    "joint pain": "pain",
-    "body aches": "pain",
-    "aches": "pain",
-    "muscle pain": "pain",
-    "nausea": "nausea",
-    "dizziness": "dizziness",
-    "dizzy": "dizziness",
-    "lightheaded": "dizziness",
-}
+SYMPTOM_SYNONYMS: dict[str, str] = {k: k for k in SYMPTOMS} | EN_SYNONYMS
 
 
 def normalize_name(name: str) -> str:
@@ -52,6 +31,9 @@ class Entry(BaseModel):
     meds: list[str] = Field(default_factory=list, description="meds and supplements taken that day")
     notes: str = ""
     raw_text: Optional[str] = None
+    # Day context that isn't typed by the user: weather (pressure_change_hpa, temp_max_c, humidity_pct)
+    # and cycle_phase. Filled by spa.context from the shared store; synthetic personas may carry it directly.
+    context: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("symptoms")
     @classmethod
@@ -85,6 +67,9 @@ class ExtractedEntry(BaseModel):
     foods: list[str] = Field(default_factory=list)
     meds: list[str] = Field(default_factory=list)
     notes: str = ""
+    unrated: list[str] = Field(default_factory=list, description="symptoms mentioned without a score")
+    period_started: bool = False
+    nothing_unusual: bool = False
 
     _check_symptoms = field_validator("symptoms")(Entry._check_symptoms.__func__)
     _norm_items = field_validator("foods", "meds")(Entry._norm_items.__func__)

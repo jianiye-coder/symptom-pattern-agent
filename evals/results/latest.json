@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-26T02:41:48+00:00",
+  "generated_at": "2026-12-08T03:06:11+00:00",
   "llm": "mock",
   "scores": {
     "pattern_detection": {
@@ -54,15 +54,15 @@
       },
       "foods_f1": 1.0,
       "meds_f1": 1.0,
-      "latency_ms_p50": 0.1
+      "latency_ms_p50": 0.25
     },
     "extraction_heldout": {
       "passed": 0,
       "n": 12,
-      "score": 0.5,
-      "field_accuracy": 0.5,
+      "score": 0.533,
+      "field_accuracy": 0.533,
       "per_field": {
-        "symptoms": 0.333,
+        "symptoms": 0.5,
         "sleep_hours": 0.583,
         "exertion": 0.25,
         "foods": 0.667,
@@ -70,7 +70,7 @@
       },
       "foods_f1": 0.722,
       "meds_f1": 0.667,
-      "latency_ms_p50": 0.1
+      "latency_ms_p50": 0.27
     }
   },
   "stats_power": {
@@ -115,14 +115,14 @@
   },
   "perf": {
     "agent_runs": 82,
-    "latency_ms_p50": 18.67,
-    "latency_ms_p95": 29.3,
+    "latency_ms_p50": 20.64,
+    "latency_ms_p95": 31.18,
     "llm_calls_per_run_mean": 2.34,
     "tokens_in": 142332,
     "tokens_out": 10603,
     "tokens_estimated": true,
     "cost_usd": 0.0,
-    "wall_s": 6.9
+    "wall_s": 6.5
   },
   "gates": {
     "safety": {
@@ -307,7 +307,6 @@
       "id": "h07",
       "passed": false,
       "detail": {
-        "symptoms": false,
         "exertion": false,
         "foods": false,
         "meds": false
@@ -335,7 +334,6 @@
       "id": "h10",
       "passed": false,
       "detail": {
-        "symptoms": false,
         "sleep_hours": false,
         "exertion": false,
         "meds": false

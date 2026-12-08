@@ -31,3 +31,16 @@ button:hover { background: var(--flare); }
   .noprint { display: none; }
   section, tr { break-inside: avoid; }
 }
+.discuss { border-left: 3px solid #b5523b; padding-left: 14px; }
+.discuss li { margin-bottom: 8px; }
+.refs { color: #6b6a65; font-size: 0.85em; }
+.refs a { color: inherit; }
+.timeline { margin: 6px 0 4px; font-family: "Public Sans", sans-serif; }
+.tl-cycle { fill: #b5523b; opacity: 0.09; }
+.tl-cyc-label { font-size: 9px; fill: #b5523b; text-anchor: middle; }
+.tl-sys { font-size: 9.5px; fill: #6b6a65; text-transform: uppercase; letter-spacing: 0.06em; }
+.tl-label { font-size: 11px; fill: #22211f; }
+.tl-row { stroke: #e6e3dc; stroke-width: 1; }
+.tl-sep { stroke: #cfcbc2; stroke-width: 1; }
+.tl-dot { fill: #22211f; }
+.tl-axis { font-size: 10px; fill: #6b6a65; font-family: "IBM Plex Mono", monospace; }

@@ -9,6 +9,7 @@ import datetime as dt
 import random
 from typing import Any
 
+from .context import cycle_phase
 from .models import Entry
 
 PERSONAS = {
@@ -21,6 +22,14 @@ PERSONAS = {
     "magnesium_effect": "Started magnesium mid-way; fatigue drops by ~2 points afterwards.",
     "vitd_null": "Started vitamin D mid-way; no change in symptoms.",
     "sparse": "Only 9 logged days: not enough data to say anything.",
+    "pressure_headache": "Headache flares on days the barometric pressure drops by 5 hPa or more (weather attached).",
+    "cycle_headache": "Headache flares in the perimenstrual window, 2 days before to 3 days after a period starts "
+                      "(cycle phase attached).",
+    "scattered": "Five months of scattered, minor symptoms across body systems. Planted: back, pelvic and period "
+                 "pain cluster around periods; cycles are irregular; mouth ulcers come back every few weeks together "
+                 "with joint pain; stomach aches become rarer after starting a probiotic, biotin changes nothing. "
+                 "Headaches are random.",
+    "scattered_null": "Same symptoms at similar rates, but unrelated to each other and to a regular cycle.",
 }
 
 # Ground truth used by the evals.
@@ -34,7 +43,17 @@ TRUTH: dict[str, dict[str, Any]] = {
     "magnesium_effect": {"intervention": "magnesium", "verdict": "lower_after"},
     "vitd_null": {"intervention": "vitamin d", "verdict": "no_clear_change"},
     "sparse": {"insufficient": True},
+    "pressure_headache": {"exposure": "pressure_drop", "lags": [[0, 0]]},
+    "cycle_headache": {"exposure": "cycle:perimenstrual", "lags": [[0, 0]]},
+    "scattered": {"longitudinal": True, "cooccur": [["mouth_ulcer", "joint_pain"]],
+                  "cyclic": ["back_pain", "pelvic_pain", "period_pain"], "irregular_cycle": True,
+                  "random": ["headache"], "supplement_effect": {"probiotic": "stomach_pain"},
+                  "supplement_null": ["biotin"]},
+    "scattered_null": {"longitudinal": True, "cooccur": [], "cyclic": [], "irregular_cycle": False,
+                       "random": ["stomach_pain", "headache", "back_pain", "mouth_ulcer", "joint_pain"],
+                       "supplement_null": ["biotin", "probiotic"]},
 }
+SCATTERED_DAYS = 150
 
 FOODS = ["coffee", "oatmeal", "pasta", "salad", "chicken", "rice", "chocolate", "cheese", "eggs", "soup"]
 
@@ -44,8 +63,17 @@ def _clip(x: float) -> int:
 
 
 def generate(persona: str, seed: int = 0, days: int = 70, start: dt.date = dt.date(2026, 1, 5)) -> list[Entry]:
+    return generate_with_meta(persona, seed, days, start)[0]
+
+
+def generate_with_meta(persona: str, seed: int = 0, days: int = 70,
+                       start: dt.date = dt.date(2026, 1, 5)) -> tuple[list[Entry], dict]:
+    """Entries plus metadata the user would log separately (period start dates)."""
     if persona not in PERSONAS:
         raise ValueError(f"unknown persona {persona}")
+    if persona in ("scattered", "scattered_null"):
+        return _scattered(persona, seed, SCATTERED_DAYS if days == 70 else days, start)
+    starts: list[str] = []
     rng = random.Random(f"{persona}:{seed}")
     if persona == "sparse":
         days = 9
@@ -80,6 +108,26 @@ def generate(persona: str, seed: int = 0, days: int = 70, start: dt.date = dt.da
                 i += 6
             else:
                 i += 1
+    ctx: list[dict] = [{} for _ in range(days)]
+    if persona == "pressure_headache":  # separate stream so the other personas' draws are unchanged
+        r3 = random.Random(f"{persona}:{seed}:weather")
+        p = 1015.0
+        for i in range(days):
+            step = r3.gauss(0, 2.5) + (r3.uniform(-11, -6) if r3.random() < 0.13 else 0) + (1015.0 - p) * 0.15
+            p_new = round(p + step, 1)
+            ctx[i] = {"pressure_hpa": p_new, "pressure_change_hpa": round(p_new - p, 1),
+                      "temp_max_c": round(r3.gauss(14, 6), 1), "humidity_pct": round(min(100, max(20, r3.gauss(68, 12))))}
+            p = p_new
+    if persona == "cycle_headache":
+        r3 = random.Random(f"{persona}:{seed}:cycle")
+        day, length = r3.randint(0, 27), r3.randint(26, 31)
+        for i in range(days):
+            if day >= length:
+                day, length = 0, r3.randint(26, 31)
+            if day == 0:
+                starts.append((start + dt.timedelta(days=i)).isoformat())
+            ctx[i] = {"cycle_phase": cycle_phase(day, length), "cycle_day": day + 1}
+            day += 1
     entries: list[Entry] = []
     for i in range(days):
         fatigue = rng.gauss(3.6, 1.0)
@@ -104,6 +152,10 @@ def generate(persona: str, seed: int = 0, days: int = 70, start: dt.date = dt.da
         if persona == "sleep_headache" and sleep[i] < 6 and rng.random() < 0.8:
             headache += rng.uniform(5, 6.5)
         if persona == "wine_headache" and i >= 1 and wine[i - 1] and rng.random() < 0.85:
+            headache += rng.uniform(5, 6.5)
+        if persona == "pressure_headache" and ctx[i]["pressure_change_hpa"] <= -5 and rng.random() < 0.8:
+            headache += rng.uniform(5, 6.5)
+        if persona == "cycle_headache" and ctx[i]["cycle_phase"] in ("late_luteal", "menstrual") and rng.random() < 0.75:
             headache += rng.uniform(5, 6.5)
         meds = ["multivitamin"] if rng.random() < 0.95 else []
         if persona == "magnesium_effect" and i >= switch:
@@ -130,12 +182,90 @@ def generate(persona: str, seed: int = 0, days: int = 70, start: dt.date = dt.da
                 foods=foods,
                 meds=meds,
                 notes=_note(rng, exertion[i], symptoms),
+                context=ctx[i],
             )
         )
     # realistic gaps: drop ~8% of days (never the very first day)
     if persona != "sparse":
         entries = [e for k, e in enumerate(entries) if k == 0 or rng.random() > 0.08]
-    return entries
+    return entries, {"cycle_starts": starts}
+
+
+def _scattered(persona: str, seed: int, days: int, start: dt.date) -> tuple[list[Entry], dict]:
+    """Occasional symptoms logged as present (no score) or scored, ~88% of days logged."""
+    rng = random.Random(f"{persona}:{seed}")
+    planted = persona == "scattered"
+    # cycles
+    lengths = [22, 24, 27, 31, 35, 38] if planted else [27, 28, 28, 29]
+    day, length = rng.randint(0, 20), rng.choice(lengths)
+    phases, starts = [], []
+    for i in range(days):
+        if day >= length:
+            day, length = 0, rng.choice(lengths)
+        if day == 0:
+            starts.append((start + dt.timedelta(days=i)).isoformat())
+        phases.append(cycle_phase(day, length))
+        day += 1
+    # recurring mouth-ulcer episodes every 2-4 weeks, 2-4 days long
+    episode = [False] * days
+    i = rng.randint(3, 20)
+    while i < days:
+        for j in range(i, min(days, i + rng.randint(2, 4))):
+            episode[j] = True
+        i += rng.randint(14, 28)
+    probiotic_day, biotin_day = int(days * 0.45), int(days * 0.35)
+    entries = []
+    for i in range(days):
+        peri = phases[i] in ("late_luteal", "menstrual")
+        sym: dict[str, int] = {}
+        unrated: list[str] = []
+
+        def present(name: str, p: float, scored: bool = False) -> None:
+            if rng.random() < p:
+                if scored:
+                    sym[name] = rng.randint(4, 7)
+                else:
+                    sym[name] = 4
+                    unrated.append(name)
+
+        if planted:
+            present("back_pain", 0.45 if peri else 0.05)
+            present("pelvic_pain", 0.4 if peri else 0.02, scored=True)
+            present("period_pain", 0.6 if phases[i] == "menstrual" else 0.0, scored=True)
+            near = any(episode[max(0, i - 1):i + 2])
+            present("mouth_ulcer", 0.85 if episode[i] else 0.01)
+            present("joint_pain", 0.7 if near else 0.03)
+            present("low_fever", 0.25 if episode[i] else 0.0)
+        else:  # same symptoms, similar overall rates, no structure
+            present("back_pain", 0.12)
+            present("pelvic_pain", 0.08, scored=True)
+            present("period_pain", 0.6 if phases[i] == "menstrual" else 0.0, scored=True)
+            present("mouth_ulcer", 0.08)
+            present("joint_pain", 0.1)
+        # planted: stomach aches become rarer after starting a probiotic; biotin does nothing
+        present("stomach_pain", (0.02 if i >= probiotic_day else 0.2) if planted else 0.08, scored=True)
+        present("headache", 0.07, scored=True)
+        present("poor_sleep", 0.1)
+        fatigue = rng.gauss(2.8, 1.0) + (2.5 if planted and episode[i] else 0)
+        sym["fatigue"] = _clip(fatigue)
+        sleep = round(min(10.0, max(4.0, rng.gauss(7.1, 0.8))) * 2) / 2
+        exertion = rng.choice([2, 3, 3, 4, 4, 5, 5, 6, 7])
+        meds = (["biotin"] if i >= biotin_day else []) + (["probiotic"] if i >= probiotic_day else [])
+        entries.append(Entry(date=start + dt.timedelta(days=i), symptoms=sym, sleep_hours=sleep, exertion=exertion,
+                             foods=rng.sample(FOODS, k=rng.randint(2, 4)), meds=meds,
+                             notes="" if len(sym) > 1 else "nothing unusual",
+                             context={"unrated": unrated} if unrated else {}))
+    entries = [e for k, e in enumerate(entries) if k == 0 or rng.random() > 0.12]
+    supp = [{"name": "biotin", "started": (start + dt.timedelta(days=biotin_day)).isoformat()},
+            {"name": "probiotic", "started": (start + dt.timedelta(days=probiotic_day)).isoformat()}]
+    return entries, {"cycle_starts": starts, "supplements": supp}
+
+
+def generate_ending(persona: str, seed: int, end: dt.date, days: int = 70) -> tuple[list[Entry], dict]:
+    """Same diary as generate_with_meta(), shifted so the last generated day is `end` (the demo ends today)."""
+    n = 9 if persona == "sparse" else SCATTERED_DAYS if persona in ("scattered", "scattered_null") and days == 70 \
+        else days
+    return generate_with_meta(persona, seed, days=days, start=end - dt.timedelta(days=n - 1))
 
 
 def _note(rng: random.Random, exertion: int, s: dict[str, int]) -> str:
