@@ -4,11 +4,12 @@
 
 **Live demo: [symptom-notebook.onrender.com](https://symptom-notebook.onrender.com)** (synthetic diaries only; the first visit after a quiet spell can take a few seconds to wake up)
 
-A notebook for skin that flares, treatments you're unsure about, and small, scattered symptoms, run by a team of specialist agents that share one memory.
+I built the Symptom-Pattern Agent because I've had atopic dermatitis since childhood, and the only way to know if a treatment helped was to track it myself. It turns daily check-ins into structured data. A team of specialist agents shares one memory and uses statistics to find patterns and to test whether a treatment actually helps. An evaluation harness checks every number and blocks unsafe medical advice.
+
 You write a line about your day in plain words (no scores needed). Over weeks, the notebook finds what keeps coming back, which symptoms show up together, what follows your menstrual cycle, and whether a cream, medicine or supplement you use seems to change anything. It turns that into a one-page report for your doctor, with questions to ask.
 Every number is computed by code and checked before you see it; every study it cites is a real paper it retrieved.
 
-I built it because I have had atopic dermatitis since childhood. More than ten years on, no ointment has cleared it for good, so the only way I could tell whether a treatment was helping was to write down what I used and how my skin was, day after day, and compare. Later I realised the same record could hold my other small, scattered symptoms too: recurring cheilitis, blisters on my tongue, stomach aches, back discomfort, and a cycle that doesn't always arrive on time. None of them alone felt worth a doctor's visit, but I wanted to know whether they were connected. My own logs are not in this repo or the demo.
+More than ten years on, no ointment has cleared my skin for good, so I wrote down what I used and how my skin was, day after day, and compared. Later I realised the same record could hold my other small, scattered symptoms too: recurring cheilitis, blisters on my tongue, stomach aches, back discomfort, and a cycle that doesn't always arrive on time. None of them alone felt worth a doctor's visit, but I wanted to know whether they were connected. My own logs are not in this repo or the demo.
 
 The project has four parts:
 
