@@ -51,7 +51,9 @@ ROUTES = [
     ("report", re.compile(r"\b(doctor|gp|clinician|appointment|physician|specialist|visit)\b", re.I)),
     ("plan", re.compile(r"\b(what (can|should) i do|plan|protocol|prevent\w*|help me|manage|strateg\w*|experiment)\b",
                         re.I)),
-    ("review", re.compile(r"\b(is it working|working|progress|review|how am i doing|stick(ing)? to|adherence)\b", re.I)),
+    ("review", re.compile(r"\b(is it working|working|progress|review|how am i doing|stick(ing)? to|adherence)\b"
+                          r"|\b(does|do|is|are)\b[\w\s'-]{1,40}\b(help|helps|helping|work|works|doing anything)\b",
+                          re.I)),
     ("why", re.compile(r"\b(why|caus\w*|root|drivers?|behind|keep getting|connected|related|linked)\b", re.I)),
 ]
 
@@ -200,7 +202,7 @@ class Orchestrator:
         elif r == "plan":
             outs += self.analyze(ws, "protocol")
         elif r == "review":
-            outs.append(self.preventive.run(ws))
+            outs.append(self.preventive.run(ws, message))
         else:
             res = self.qa.run(user_id, message, history)
             outs.append(AgentOutput(agent="pattern", title="Answer", text=res.answer, flags=res.safety_flags,

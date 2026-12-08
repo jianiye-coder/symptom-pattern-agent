@@ -63,3 +63,15 @@ def test_api_end_to_end(tmp_path, monkeypatch):
     assert any(p["exposed"] for p in chart["points"])
     # users are isolated by header
     assert c.get("/api/entries", headers={"X-User-Id": "someone-else"}).json()["entries"] == []
+
+
+def test_skin_symptoms_and_eczema_treatments():
+    from spa.extraction import rule_extract
+
+    e = rule_extract("Eczema flare on my arms, really itchy, used tacrolimus and moisturizer")
+    assert {"eczema", "itchy_skin"} <= set(e.symptoms)
+    assert e.meds == ["tacrolimus", "moisturizer"]
+    zh = rule_extract("湿疹又犯了，皮肤很痒，涂了他克莫司和保湿霜")
+    assert {"eczema", "itchy_skin"} <= set(zh.symptoms) and zh.meds == ["tacrolimus", "moisturizer"]
+    assert rule_extract("applied steroid cream, Dupixent shot").meds == ["topical steroid", "dupilumab"]
+    assert rule_extract("switched to a new probiotic, watched a pitch").symptoms == {}

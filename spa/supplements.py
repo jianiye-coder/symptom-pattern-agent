@@ -103,8 +103,12 @@ def analyze(entries: list[Entry], regimen: list[dict], today: Optional[dt.date] 
     Overlap: if another supplement started after this one, the "since" window ends the day before it (when
     that still leaves MIN_DAYS logged days), so the comparison isn't mixing two changes. Otherwise the
     overlap is reported."""
+    from .as_needed import usage  # local import: as_needed imports analysis helpers too
+
     declared = {r["name"].strip().lower(): r for r in regimen}
-    items = list(declared.values()) + [r for r in regimen_from_log(entries) if r["name"].lower() not in declared]
+    occasional = {m for m, u in usage(entries).items() if u["as_needed"]}  # handled by as_needed.py instead
+    items = list(declared.values()) + [r for r in regimen_from_log(entries)
+                                       if r["name"].lower() not in declared and r["name"] not in occasional]
     out = []
     for r in items:
         name = r["name"].strip().lower()

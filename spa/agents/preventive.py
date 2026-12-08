@@ -56,6 +56,17 @@ def rate_diff_ci(before: list[bool], after: list[bool], b: int = 1000, seed: int
 class PreventiveAgent:
     name = "preventive"
 
+    @staticmethod
+    def _asked(message: str, known: list[str]) -> list[str]:
+        """Treatments named in the question, canonicalised the same way as diary entries."""
+        if not message:
+            return []
+        from ..extraction import rule_extract
+
+        low = message.lower()
+        names = list(dict.fromkeys(rule_extract(message).meds + [k for k in known if k and k.lower() in low]))
+        return names
+
     def review(self, ws: Workspace, iv: dict) -> dict:
         entries = ws.entries()
         out = analysis.outcome_series(entries, ws.flare_def())
@@ -139,7 +150,7 @@ class PreventiveAgent:
                     break
         return {"date": tmr.isoformat(), "level": "higher" if reasons else "usual", "reasons": reasons}
 
-    def run(self, ws: Workspace) -> AgentOutput:
+    def run(self, ws: Workspace, message: str = "") -> AgentOutput:
         writes, reviews = [], []
         for iv in ws.store.interventions(ws.user_id):
             if iv["status"] not in ("active", "done") or not iv.get("start_date"):
@@ -150,10 +161,30 @@ class PreventiveAgent:
             writes.append(f"Reviewed: {iv['title']} ({r['verdict'].replace('_', ' ')})")
         from .. import supplements as supp_mod
 
+        from .. import as_needed as occ_mod
+
         supp = supp_mod.analyze(ws.entries(), ws.profile().get("supplements", []), ws.today)["supplements"]
+        declared = {r["name"] for r in ws.profile().get("supplements", [])}
+        occ = [x for x in occ_mod.analyze(ws.entries())["as_needed"] if x["name"] not in declared]
         out = self.outlook(ws)
         ws.log(self.name, "review", str(len(reviews)), {"verdicts": [r["verdict"] for r in reviews],
                                                          "outlook": out["level"]})
+        asked = self._asked(message, [x["name"] for x in supp] + [x["name"] for x in occ]
+                            + [r["name"] for r in ws.profile().get("supplements", [])])
+        if asked:  # "does tacrolimus help?": answer that, nothing else
+            lines = []
+            for name in asked:
+                hit = [f"**{x['name'].capitalize()}** (used when needed): {x['summary']}" for x in occ if x["name"] == name]
+                hit += [f"**{x['name'].capitalize()}**: {x['summary']}" + (f" {x['note']}" if x.get("note") else "")
+                        for x in supp if x["name"] == name]
+                lines += hit or [f"Nothing about **{name}** is in your diary yet. Mention it on the days you use it "
+                                 f"(“used {name}”), or add it under Treatments with the date you started, and the "
+                                 "notebook can start comparing."]
+            lines.append("This describes your own record only. It never suggests starting, stopping or changing a "
+                         "treatment; talk to your clinician about that.")
+            return AgentOutput(agent=self.name, title="Is it working?", text="\n".join(lines), writes=writes,
+                               data={"reviews": reviews, "outlook": out, "supplements": supp, "as_needed": occ,
+                                     "asked": asked})
         lines = []
         if out["level"] == "higher":
             lines.append(f"**Tomorrow ({fmt_date(out['date'])}): higher risk than usual.** "
@@ -169,5 +200,7 @@ class PreventiveAgent:
             lines.append("No plan items started yet. Start one from the plan and it will be reviewed here.")
         for x in supp:
             lines.append(f"- {x['name'].capitalize()}: {x['summary']}" + (f" {x['note']}" if x.get("note") else ""))
+        for x in occ:
+            lines.append(f"- {x['name'].capitalize()} (used when needed): {x['summary']}")
         return AgentOutput(agent=self.name, title="Review & outlook", text="\n".join(lines), writes=writes,
-                           data={"reviews": reviews, "outlook": out, "supplements": supp})
+                           data={"reviews": reviews, "outlook": out, "supplements": supp, "as_needed": occ})

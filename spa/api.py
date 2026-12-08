@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analysis, auth, context, longitudinal, report, safety, supplements, synth
+from . import analysis, as_needed, auth, context, longitudinal, report, safety, supplements, synth
 from .agent import Agent, make_llm
 from .agents.base import Workspace, flare_def_for, ignored_for
 from .agents.orchestrator import Orchestrator
@@ -208,13 +208,15 @@ DEMO_PROFILES: dict[str, dict] = {
     "pem": {"condition": "Long COVID"},
     "cycle_headache": {"condition": "Migraine", "track_cycle": True, "cycle_applicable": True},
     "pressure_headache": {"condition": "Migraine", "city": "synthetic weather"},
+    "eczema": {"condition": "Atopic dermatitis"},
+    "eczema_null": {"condition": "Atopic dermatitis"},
     "sleep_headache": {"condition": "Migraine"},
     "wine_headache": {"condition": "Migraine"},
 }
 
 
 # The demo opens a diary where each planted pattern shows (detection rates over many diaries are in the README).
-DEMO_SEEDS = {"scattered": 3}
+DEMO_SEEDS = {"scattered": 3, "eczema": 10}
 
 
 @app.post("/api/demo/{persona}")
@@ -503,7 +505,10 @@ def get_supplements(request: Request) -> dict:
     uid = U(request)
     ws = Workspace(store, uid, llm, _today(request))
     reg = store.profile(uid).get("supplements", [])
-    return {"regimen": reg} | supplements.analyze(ws.entries(), reg, ws.today)
+    declared = {r["name"] for r in reg}
+    occ = as_needed.analyze(ws.entries())
+    occ["as_needed"] = [x for x in occ["as_needed"] if x["name"] not in declared]
+    return {"regimen": reg} | supplements.analyze(ws.entries(), reg, ws.today) | occ
 
 
 @app.post("/api/supplements")
@@ -614,9 +619,12 @@ def _report(uid: str, today: Optional[dt.date] = None) -> dict:
     visit = next((i for i in store.interventions(uid) if i["key"] == "clinician:visit"), None)
     prof = store.profile(uid)
     supp = supplements.analyze(ws.entries(), prof.get("supplements", []), ws.today)["supplements"]
+    declared = {r["name"] for r in prof.get("supplements", [])}
+    occ = [x for x in as_needed.analyze(ws.entries())["as_needed"] if x["name"] not in declared]
     return report.build(ws.entries(), store.facts(uid), store.flags(uid), fd, ignored_for(store, uid), today,
                         cycle_starts=store.cycle_starts(uid), hypotheses=store.hypotheses(uid),
-                        questions=(visit or {}).get("questions"), profile=prof, supplements=supp)
+                        questions=(visit or {}).get("questions"), profile=prof, supplements=supp,
+                        as_needed=occ)
 
 
 @app.get("/api/report")

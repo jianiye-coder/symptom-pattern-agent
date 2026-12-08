@@ -30,14 +30,25 @@ KNOWN_MEDS = [
     "omega-3", "fish oil", "sumatriptan", "propranolol", "nac",
     "biotin", "probiotics", "probiotic", "vitamin c", "vitamin b complex", "b complex", "vitamin e", "zinc",
     "folic acid", "collagen", "calcium",
+    # skin: topical and systemic treatments for eczema / atopic dermatitis
+    "hydrocortisone", "topical steroid", "steroid cream", "steroid ointment", "tacrolimus", "protopic",
+    "pimecrolimus", "elidel", "crisaborole", "ruxolitinib cream", "opzelura", "dupilumab", "dupixent",
+    "moisturizer", "moisturiser", "emollient", "cetirizine", "loratadine", "fexofenadine",
 ]
 MED_ALIASES = {"b12": "vitamin b12", "low dose naltrexone": "ldn", "paracetamol": "acetaminophen", "fish oil": "omega-3",
-               "probiotics": "probiotic", "b complex": "vitamin b complex"}
+               "probiotics": "probiotic", "b complex": "vitamin b complex",
+               "steroid cream": "topical steroid", "steroid ointment": "topical steroid", "protopic": "tacrolimus",
+               "elidel": "pimecrolimus", "opzelura": "ruxolitinib cream", "dupixent": "dupilumab",
+               "moisturiser": "moisturizer", "emollient": "moisturizer"}
 # Chinese supplement / medication names -> canonical English name
 ZH_MEDS = {"益生菌": "probiotic", "生物素": "biotin", "维生素c": "vitamin c", "维生素d": "vitamin d", "维生素b12": "vitamin b12",
            "复合维生素b": "vitamin b complex", "维生素b": "vitamin b complex", "复合维生素": "multivitamin",
            "维生素e": "vitamin e", "镁": "magnesium", "锌": "zinc", "铁剂": "iron", "补铁": "iron", "鱼油": "omega-3",
-           "褪黑素": "melatonin", "叶酸": "folic acid", "胶原蛋白": "collagen", "钙片": "calcium", "布洛芬": "ibuprofen"}
+           "褪黑素": "melatonin", "叶酸": "folic acid", "胶原蛋白": "collagen", "钙片": "calcium", "布洛芬": "ibuprofen",
+           "激素药膏": "topical steroid", "激素膏": "topical steroid", "氢化可的松": "hydrocortisone",
+           "他克莫司": "tacrolimus", "吡美莫司": "pimecrolimus", "保湿霜": "moisturizer", "润肤霜": "moisturizer",
+           "润肤乳": "moisturizer", "达必妥": "dupilumab", "度普利尤单抗": "dupilumab", "抗组胺": "antihistamine",
+           "西替利嗪": "cetirizine", "氯雷他定": "loratadine"}
 WORD_NUM = {
     "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
     "eight": 8, "nine": 9, "ten": 10,

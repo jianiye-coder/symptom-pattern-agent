@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-08T19:02:11+00:00",
+  "n_per_cell": 200,
+  "rates": {
+    "eczema:150": {
+      "tac_helps": 0.435,
+      "moist_helps": 0.01,
+      "any_worse": 0.015,
+      "tac_not_enough": 0.0,
+      "before_since_credit": 0.0
+    },
+    "eczema_null:150": {
+      "tac_helps": 0.005,
+      "moist_helps": 0.005,
+      "any_worse": 0.045,
+      "tac_not_enough": 0.0,
+      "before_since_credit": 0.0
+    },
+    "eczema:300": {
+      "tac_helps": 0.63,
+      "moist_helps": 0.02,
+      "any_worse": 0.025,
+      "tac_not_enough": 0.0,
+      "before_since_credit": 0.0
+    },
+    "eczema_null:300": {
+      "tac_helps": 0.0,
+      "moist_helps": 0.0,
+      "any_worse": 0.035,
+      "tac_not_enough": 0.0,
+      "before_since_credit": 0.0
+    }
+  }
+}

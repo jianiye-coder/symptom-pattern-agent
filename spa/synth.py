@@ -30,6 +30,11 @@ PERSONAS = {
                  "with joint pain; stomach aches become rarer after starting a probiotic, biotin changes nothing. "
                  "Headaches are random.",
     "scattered_null": "Same symptoms at similar rates, but unrelated to each other and to a regular cycle.",
+    "eczema": "Five months of atopic dermatitis that flares and settles. Tacrolimus is used on bad-skin days, more "
+              "often the worse the skin is, and makes flares settle faster. Moisturizer is used often, also more on "
+              "bad days, and does nothing extra.",
+    "eczema_null": "Same flares and the same habits, but neither tacrolimus nor moisturizer changes how fast a flare "
+                   "settles.",
 }
 
 # Ground truth used by the evals.
@@ -52,8 +57,11 @@ TRUTH: dict[str, dict[str, Any]] = {
     "scattered_null": {"longitudinal": True, "cooccur": [], "cyclic": [], "irregular_cycle": False,
                        "random": ["stomach_pain", "headache", "back_pain", "mouth_ulcer", "joint_pain"],
                        "supplement_null": ["biotin", "probiotic"]},
+    "eczema": {"as_needed_effect": {"tacrolimus": "eczema"}, "as_needed_null": ["moisturizer"]},
+    "eczema_null": {"as_needed_effect": {}, "as_needed_null": ["tacrolimus", "moisturizer"]},
 }
 SCATTERED_DAYS = 150
+ECZEMA_DAYS = 150
 
 FOODS = ["coffee", "oatmeal", "pasta", "salad", "chicken", "rice", "chocolate", "cheese", "eggs", "soup"]
 
@@ -73,6 +81,8 @@ def generate_with_meta(persona: str, seed: int = 0, days: int = 70,
         raise ValueError(f"unknown persona {persona}")
     if persona in ("scattered", "scattered_null"):
         return _scattered(persona, seed, SCATTERED_DAYS if days == 70 else days, start)
+    if persona in ("eczema", "eczema_null"):
+        return _eczema(persona, seed, ECZEMA_DAYS if days == 70 else days, start)
     starts: list[str] = []
     rng = random.Random(f"{persona}:{seed}")
     if persona == "sparse":
@@ -261,10 +271,43 @@ def _scattered(persona: str, seed: int, days: int, start: dt.date) -> tuple[list
     return entries, {"cycle_starts": starts, "supplements": supp}
 
 
+def _eczema(persona: str, seed: int, days: int, start: dt.date) -> tuple[list[Entry], dict]:
+    """Atopic dermatitis: flares start at random, settle over days. Treatments are used on bad days (confounding by
+    indication), and a bad day is usually followed by a better one anyway (regression to the mean)."""
+    rng = random.Random(f"{persona}:{seed}")
+    works = persona == "eczema"
+    x, used_prev = rng.uniform(1, 3), False
+    entries = []
+    for i in range(days):
+        if x < 4 and rng.random() < 0.14:
+            x = rng.uniform(6, 9)                      # a new flare
+        sev = _clip(x + rng.gauss(0, 0.6))
+        p_tac = 0.0 if sev < 4 else min(0.65, 0.25 + 0.08 * (sev - 4))
+        tac = rng.random() < p_tac
+        moist = rng.random() < (0.55 if sev >= 4 else 0.3)
+        sym = {"eczema": sev} if sev > 0 else {}
+        if sev >= 4:
+            sym["itchy_skin"] = _clip(sev + rng.choice([-1, 0, 0, 1]))
+        if rng.random() < 0.15:
+            sym["poor_sleep"] = 4 if sev < 6 else 6
+        meds = (["tacrolimus"] if tac else []) + (["moisturizer"] if moist else [])
+        entries.append(Entry(date=start + dt.timedelta(days=i), symptoms=sym,
+                             sleep_hours=round(min(9.5, max(4.5, rng.gauss(7.0 - 0.15 * sev, 0.7))) * 2) / 2,
+                             exertion=rng.choice([2, 3, 3, 4, 4, 5, 6]), foods=rng.sample(FOODS, k=rng.randint(2, 3)),
+                             meds=meds, notes="" if sym else "skin calm"))
+        # settling: faster on the day of and after tacrolimus, if it works
+        fast = works and (tac or used_prev)
+        floor = max(0.5, rng.gauss(1.6, 0.5))
+        x = max(floor, x - (rng.uniform(1.6, 2.4) if fast else rng.uniform(0.3, 0.9)))
+        used_prev = tac
+    entries = [e for k, e in enumerate(entries) if k == 0 or rng.random() > 0.12]
+    return entries, {"cycle_starts": [], "supplements": []}
+
+
 def generate_ending(persona: str, seed: int, end: dt.date, days: int = 70) -> tuple[list[Entry], dict]:
     """Same diary as generate_with_meta(), shifted so the last generated day is `end` (the demo ends today)."""
     n = 9 if persona == "sparse" else SCATTERED_DAYS if persona in ("scattered", "scattered_null") and days == 70 \
-        else days
+        else ECZEMA_DAYS if persona in ("eczema", "eczema_null") and days == 70 else days
     return generate_with_meta(persona, seed, days=days, start=end - dt.timedelta(days=n - 1))
 
 

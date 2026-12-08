@@ -1,12 +1,14 @@
 # symptom-pattern-agent
 
-![Symptom Notebook, "Over time" tab: five months of a synthetic diary with scattered symptoms. The notebook lists what is worth raising with a doctor (pain that follows the cycle, irregular cycles, mouth ulcers that come back with joint pain), each phrased as a question](docs/screenshot.jpg)
+[![Symptom Notebook, Today screen with an example diary: one box to write how you feel, quick-add chips for common symptoms and treatments, and a 30-day strip coloured by how bad each day was](docs/screenshot.jpg)](https://symptom-notebook.onrender.com)
 
-A notebook for small, scattered symptoms, run by a team of specialist agents that share one memory.
-You write a line about your day in plain words (no scores needed). Over weeks, the notebook finds what keeps coming back, which symptoms show up together, what follows your menstrual cycle, and whether a supplement you take seems to change anything. It turns that into a one-page report for your doctor, with questions to ask.
+**Live demo: [symptom-notebook.onrender.com](https://symptom-notebook.onrender.com)** (synthetic diaries only; the first visit after a quiet spell can take a few seconds to wake up)
+
+A notebook for skin that flares, treatments you're unsure about, and small, scattered symptoms, run by a team of specialist agents that share one memory.
+You write a line about your day in plain words (no scores needed). Over weeks, the notebook finds what keeps coming back, which symptoms show up together, what follows your menstrual cycle, and whether a cream, medicine or supplement you use seems to change anything. It turns that into a one-page report for your doctor, with questions to ask.
 Every number is computed by code and checked before you see it; every study it cites is a real paper it retrieved.
 
-I built it for my own small, scattered symptoms: recurring cheilitis that no ointment fixed for long, blisters on my tongue, stomach aches, back discomfort, and a cycle that doesn't always arrive on time. None of them alone felt worth a doctor's visit, but I wanted to know whether they were connected. My own logs are not in this repo or the demo.
+I built it because I have had atopic dermatitis since childhood. More than ten years on, no ointment has cleared it for good, so the only way I could tell whether a treatment was helping was to write down what I used and how my skin was, day after day, and compare. Later I realised the same record could hold my other small, scattered symptoms too: recurring cheilitis, blisters on my tongue, stomach aches, back discomfort, and a cycle that doesn't always arrive on time. None of them alone felt worth a doctor's visit, but I wanted to know whether they were connected. My own logs are not in this repo or the demo.
 
 The project has four parts:
 
@@ -63,7 +65,7 @@ flowchart LR
 | **Research** (`spa/research.py`) | Searches PubMed (and Semantic Scholar with a key) for the topics the other agents raised, using a curated query per topic. Ranks by evidence level (meta-analysis > trial > review), drops case reports, and keeps only papers whose title matches the topic. | Papers with their real PMIDs |
 | **Possible drivers** (`spa/agents/root_cause.py`) | Combines your statistics and the stored papers into three tiers: strong (seen in your record), possible (known from studies, not seen yet, with how to start tracking it), weak (worth watching). Plus "worth raising with your doctor". A status you set ("sounds right" / "not for me") is never overwritten. | Hypotheses with their evidence |
 | **Plan** (`spa/agents/protocol.py`) | Five layers: what to track, daily rhythm, one experiment at a time, timing around risky windows, questions for your clinician. Each item has a measurable rule. Never touches medication. | Plan items |
-| **Review & outlook** (`spa/agents/preventive.py`) | Checks the items you started: were they followed, did bad days change (bootstrap interval). Gives tomorrow's outlook from patterns your own data supports. Compares symptoms before and since each supplement. | Outcomes |
+| **Review & outlook** (`spa/agents/preventive.py`) | Checks the items you started: were they followed, did bad days change (bootstrap interval). Gives tomorrow's outlook from patterns your own data supports. Compares symptoms before and since each supplement, and checks treatments used only when needed (a cream on flare days) against similar days without them. Answers "does X help?" about the named treatment. | Outcomes |
 
 Every agent follows one contract (`spa/agents/base.py`): code computes the result and writes it to the store; a real model may then rewrite the text, and the rewrite is kept only if every number is grounded, every citation was actually retrieved, and the safety guard passes. With the mock backend the deterministic text is final, so the whole product works without an API key. Every write is logged with the agent's name, so "How the notebook worked this out" on the Insights tab shows the trail.
 
@@ -91,10 +93,38 @@ Engine study, 200 synthetic 150-day diaries per persona (`python -m evals.longit
 
 The demo opens one of these diaries in which every planted pattern shows (seed 3); the table above is what to expect in general.
 
+### Treatments used when needed (a cream on bad-skin days)
+
+A before/since comparison fits something you take every day. It doesn't fit a cream you put on during a flare: you use it on the worst days, so those days look worse (confounding by indication), and a bad day is usually followed by a better one anyway (regression to the mean). `spa/as_needed.py` handles these separately:
+
+* A treatment counts as **as needed** when the diary mentions it on fewer than 70% of logged days since its first mention. Those treatments skip the before/since comparison.
+* Its **target** is the symptom present on at least 40% of the days it was used (up to two, e.g. eczema and itchy skin).
+* Every logged day with the target at 4/10 or more is a starting day. "Used" days have the treatment logged that day. "Not used" days have it logged neither that day nor the next, because a next-day application would blur the comparison.
+* **Outcome**: the change in the target from the starting day to two days later. That later day must be logged.
+* **Effect**: least squares of change on *used* plus starting severity, so worse days are compared with worse days. Other as-needed treatments used that day go in as covariates.
+* **Significance**: a permutation test shuffles used/not-used within severity bands, with Benjamini-Hochberg across treatments and symptoms and a 95% bootstrap interval. A result is called a difference only if it is at least 1 point.
+* If another as-needed treatment is used on 85% or more of the same days, the two can't be separated, and the result says so instead of crediting either.
+* Ask "Does tacrolimus help?" and the review agent answers about that treatment; "Dupixent" is matched to dupilumab. The visit report has a "Treatments used when needed" table.
+
+Study, 200 synthetic diaries per cell (`python -m evals.as_needed_study`). Both personas use the treatments more on worse days, so a naive comparison would be biased:
+
+| Check | `eczema` 150 days | `eczema_null` 150 days | `eczema` 300 days | `eczema_null` 300 days |
+|---|---|---|---|---|
+| Tacrolimus credited (“seems to help”) | 44% | 0% | 63% | 0% |
+| Moisturizer credited | 1% | 0% | 2% | 0% |
+| Any treatment called “worse after” | 2% | 4% | 2% | 4% |
+| Tacrolimus: not enough comparable days yet | 0% | 0% | 0% | 0% |
+| Also sent through the before/since comparison | 0% | 0% | 0% | 0% |
+
+In `eczema` only tacrolimus works; in `eczema_null` nothing does. Every “credited” count except tacrolimus in `eczema` is a false finding.
+
+An earlier version spaced starting days three days apart so follow-ups wouldn't overlap. It was honest but found the working cream in only about a fifth of five-month diaries. Using every bad day roughly doubled that (44% at five months, 63% at ten) with no rise in false credits on the no-effect diaries, which is the check that matters once follow-up windows overlap. "Worse after" comes up falsely in 2-4% of diaries, so treat a single "worse" result as a question for your clinician, not a conclusion. If you use a cream on nearly every bad day, there are few days left to compare against, and the answer will be "not enough comparable days yet". The demo `eczema` diary is seed 10.
+
 ### Product
 
 * **Accounts** (`spa/auth.py`): email and password (scrypt, per-user salt), httpOnly session cookie, only token hashes stored. Signing up can keep the diary you started as a guest. On the public demo, sign-up is off, because it only holds synthetic diaries.
 * **Your data**: Settings → export everything as JSON, or delete it permanently. A [privacy page](web/privacy.html) says what leaves the server: city coordinates go to Open-Meteo, fixed topic queries go to PubMed. Diary text never does, unless the operator connects a language model.
+* **Interface** (`web/`): one action per screen. Today has a single "How are you feeling?" box with quick-add chips drawn from your own frequent symptoms and treatments, and a 30-day strip where any day can be opened, added to, or flagged for your doctor. Empty states say how many more days are needed. System fonts, light and dark mode, a tab bar on phones. No build step.
 * **Visit report** (`/report`): leads with what is worth discussing and the questions to ask, then the symptom timeline by body system, recurrence and co-occurrence tables, cycle regularity, supplements, flagged days and the trigger scan.
 
 ## The original harness
@@ -301,7 +331,7 @@ python -m evals                # offline evals (mock LLM, no key needed)
 uvicorn spa.api:app --reload   # UI at http://127.0.0.1:8000
 ```
 
-The UI opens the synthetic `scattered` diary on first visit. Switch diaries in the bar under the tabs, or choose "Start my own diary". Research needs network access; set `SPA_RESEARCH_MODE=offline` to use the cached papers in `evals/fixtures/research/cache.json` (refresh them with `python scripts/make_research_cache.py`).
+On first visit a welcome screen offers "Start my diary" (two optional setup questions: period tracking and city) or "See an example first" (the synthetic `scattered` diary). Other examples, including `eczema`, are under "Other examples" in the banner. The five sections are Today, Patterns, Insights, Treatments and For your doctor; Ask opens as a side panel from anywhere. Research needs network access; set `SPA_RESEARCH_MODE=offline` to use the cached papers in `evals/fixtures/research/cache.json` (refresh them with `python scripts/make_research_cache.py`).
 
 **Real model:** `cp .env.example .env`, then set `SPA_LLM_MODE=openai`, `LLM_API_KEY`, and optionally `LLM_BASE_URL` / `LLM_MODEL`. Any OpenAI-compatible endpoint works (OpenAI, Anthropic's OpenAI-compatible endpoint, OpenRouter, Together, vLLM, Ollama). `.env` is git-ignored, and no keys are hardcoded.
 
@@ -320,11 +350,13 @@ python -m evals.power                                    # statistics study + po
 
 ## Deploy (public synthetic demo)
 
-`render.yaml` is a Render Blueprint: in the Render dashboard choose **New → Blueprint**, pick this repo, and it builds with `pip install -r requirements.txt` and serves `uvicorn spa.api:app`. Later pushes to `master` redeploy automatically.
+`render.yaml` is a Render Blueprint: in the Render dashboard choose **New → Blueprint**, pick this repo, and it builds with `pip install -r requirements.txt` and serves `uvicorn spa.api:app`. The public instance runs at https://symptom-notebook.onrender.com.
+
+**Deploying new code.** CI (`.github/workflows/ci.yml`) has a `deploy` job that runs only on pushes to `master`, after the tests and gated evals pass. It calls the service's Render Deploy Hook (Render dashboard → service → Settings → Deploy Hook), stored as the repo secret `RENDER_DEPLOY_HOOK`. Without the secret the job does nothing. This works even when the Render service isn't linked to GitHub, and a failing test never reaches the live site.
 
 **Keeping it awake.** A free Render instance sleeps after 15 minutes without traffic, and the next visitor then waits about 30–50 seconds. One always-on service fits within Render's 750 free hours a month, so the demo is kept warm with pings:
 
-1. **Primary: an uptime monitor.** Create a free HTTP monitor (for example on UptimeRobot) for `https://<your-service>.onrender.com/api/health` with a 5-minute interval. It also emails you if the demo goes down.
+1. **Primary: an uptime monitor.** Create a free HTTP monitor (for example on UptimeRobot) for `https://symptom-notebook.onrender.com/api/health` (or your own service's URL) with a 5-minute interval. It also emails you if the demo goes down.
 2. **Backup: GitHub Actions.** `.github/workflows/keep-warm.yml` pings the same URL every 10 minutes. Set the repo variable `RENDER_URL` (Settings → Secrets and variables → Actions → Variables) to turn it on. GitHub can delay scheduled runs and pauses them after 60 days without repo activity, which is why it's only the backup.
 
 Pings hit `/api/health`, which creates no diary. They do let the hourly purge run even when no one visits, so inactive diaries are still deleted on schedule.

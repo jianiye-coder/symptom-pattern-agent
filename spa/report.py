@@ -28,7 +28,7 @@ def build(entries: list[Entry], facts: list[Fact], flags: list[dict], flare_def:
           ignore: Optional[list[str]] = None, today: Optional[dt.date] = None,
           cycle_starts: Optional[list[str]] = None, hypotheses: Optional[list[dict]] = None,
           questions: Optional[list[str]] = None, profile: Optional[dict] = None,
-          supplements: Optional[list[dict]] = None) -> dict[str, Any]:
+          supplements: Optional[list[dict]] = None, as_needed: Optional[list[dict]] = None) -> dict[str, Any]:
     fd = flare_def or analysis.DEFAULT_FLARE
     today = today or dt.date.today()
     by_date = {e.date.isoformat(): e for e in entries}
@@ -50,7 +50,8 @@ def build(entries: list[Entry], facts: list[Fact], flags: list[dict], flare_def:
     trend = analysis.recent_change(entries, fd.get("symptom"))
 
     meds = []
-    for med in sorted({m for e in entries for m in e.meds}):
+    occasional = {x["name"] for x in (as_needed or [])}
+    for med in sorted({m for e in entries for m in e.meds} - occasional):
         r = analysis.compare_before_after(entries, med)
         meds.append(r)
 
@@ -85,6 +86,7 @@ def build(entries: list[Entry], facts: list[Fact], flags: list[dict], flare_def:
         "questions": qs + [f"I take {x['name']}. Could it affect any blood tests I'm having?" for x in (supplements or [])
                            if x.get("note") and "blood test" in x["note"]],
         "supplements": supplements or [],
+        "as_needed": as_needed or [],
         "summary": summary,
         "progress": progress,
         "flagged_days": flagged,
@@ -328,24 +330,39 @@ def to_html(r: dict, title: str = "Symptom log summary") -> str:
         out.append("</tbody></table><p class='small muted'>Descriptive only. No supplement or medication change is "
                    "suggested.</p></section>")
 
-    out.append("<section><h2>Medications and supplements: before vs. during</h2>")
-    ok = [m for m in r["medications"] if m.get("status") == "ok"]
-    other = [m for m in r["medications"] if m.get("status") != "ok"]
-    if ok:
-        out.append("<table><thead><tr><th>Name</th><th>Started</th><th>Metric</th><th>Before</th><th>During</th>"
-                   "<th>Difference (95% CI)</th></tr></thead><tbody>")
-        word = {"lower_after": "lower", "higher_after": "higher", "no_clear_change": "no clear change"}
-        for m in ok:
-            ci = m["ci95_difference"]
-            out.append(f"<tr><td>{_e(m['intervention'])}</td><td>{_e(m['start_date'])}</td><td>{_e(m['metric'])}</td>"
-                       f"<td>{m['mean_before']:g} (n={m['n_before']})</td><td>{m['mean_after']:g} (n={m['n_after']})"
-                       f"</td><td>{m['difference']:+g} ({ci[0]:+g} to {ci[1]:+g}): {word[m['verdict']]}</td></tr>")
-        out.append("</tbody></table>")
-    if other:
-        out.append("<p class='small muted'>Not enough days before the first logged dose to compare: "
-                   f"{_e(', '.join(m['intervention'] for m in other))}.</p>")
-    out.append("<p class='small muted'>Before/after comparisons can't separate a treatment from anything else "
-               "that changed at the same time.</p></section>")
+    shown = [x for x in r.get("as_needed", []) if x.get("verdict") not in ("too_early", "no_target")]
+    if shown:
+        word = {"seems_to_help": "Settled faster after use", "no_clear_difference": "No clear difference",
+                "confounded": "Used together with another treatment", "worse_after": "Higher after use",
+                "not_enough": "Not enough comparable days yet"}
+        out.append("<section><h2>Treatments used when needed</h2><table><thead><tr><th>Treatment</th><th>Used on</th>"
+                   "<th>Result</th><th>Details</th></tr></thead><tbody>")
+        for x in shown:
+            out.append(f"<tr><td>{_e(x['name'])}</td><td>{x['days_used']} days ({x['share_pct']}% of logged days)</td>"
+                       f"<td>{_e(word.get(x['verdict'], x['verdict']))}</td><td>{_e(x['summary'])}</td></tr>")
+        out.append("</tbody></table><p class='small muted'>Each bad day when it was used is compared with bad days of "
+                   "similar severity when it wasn't, two days later. Descriptive only; no change to any treatment is "
+                   "suggested.</p></section>")
+
+    if r["medications"]:
+        out.append("<section><h2>Medications and supplements: before vs. during</h2>")
+        ok = [m for m in r["medications"] if m.get("status") == "ok"]
+        other = [m for m in r["medications"] if m.get("status") != "ok"]
+        if ok:
+            out.append("<table><thead><tr><th>Name</th><th>Started</th><th>Metric</th><th>Before</th><th>During</th>"
+                       "<th>Difference (95% CI)</th></tr></thead><tbody>")
+            word = {"lower_after": "lower", "higher_after": "higher", "no_clear_change": "no clear change"}
+            for m in ok:
+                ci = m["ci95_difference"]
+                out.append(f"<tr><td>{_e(m['intervention'])}</td><td>{_e(m['start_date'])}</td><td>{_e(m['metric'])}</td>"
+                           f"<td>{m['mean_before']:g} (n={m['n_before']})</td><td>{m['mean_after']:g} (n={m['n_after']})"
+                           f"</td><td>{m['difference']:+g} ({ci[0]:+g} to {ci[1]:+g}): {word[m['verdict']]}</td></tr>")
+            out.append("</tbody></table>")
+        if other:
+            out.append("<p class='small muted'>Not enough days before the first logged dose to compare: "
+                       f"{_e(', '.join(m['intervention'] for m in other))}.</p>")
+        out.append("<p class='small muted'>Before/after comparisons can't separate a treatment from anything else "
+                   "that changed at the same time.</p></section>")
 
     told = r["patient_reported"]
     labels = {"trigger_confirmed": "Triggers the patient is confident about", "tried_stopped": "Tried and stopped",

@@ -2,218 +2,287 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <title>Symptom Notebook</title>
-  <meta name="description" content="Keep small, scattered symptoms in one place. The notebook finds what keeps coming back, what comes together, and what is worth raising with your doctor." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css?v=8" />
+  <meta name="description" content="Keep small, scattered symptoms in one place. See what keeps coming back, what comes together, and what to raise with your doctor." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a7cff'/%3E%3Cpath d='M7 18h5l2-6 4 10 2-4h5' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/style.css?v=11" />
 </head>
 <body>
-  <header class="masthead">
-    <div class="title">
-      <p class="kicker">Personal record · <span id="today-label"></span></p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-today" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+      <symbol id="i-patterns" viewBox="0 0 24 24"><circle cx="6" cy="7" r="1.6"/><circle cx="12" cy="7" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="17" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="17" r="1.6"/></symbol>
+      <symbol id="i-insights" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/></symbol>
+      <symbol id="i-plan" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></symbol>
+      <symbol id="i-doctor" viewBox="0 0 24 24"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></symbol>
+      <symbol id="i-ask" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12Z"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+      <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ============================================================ WELCOME -->
+  <div id="welcome" class="welcome" hidden>
+    <div class="welcome-card" data-step="1">
+      <div class="app-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 18h5l2-6 4 10 2-4h5"/></svg></div>
       <h1>Symptom Notebook</h1>
-      <p class="dek">Small symptoms, kept in one place, so the pattern shows.</p>
+      <p class="welcome-sub">For skin that flares and settles, treatments you are not sure about, and small symptoms that are easy to forget. Write them down here and see what actually helps.</p>
+      <ul class="features">
+        <li><span class="f-ico blue"><svg><use href="#i-today"/></svg></span><div><b>Write one line a day</b><p>Describe how you feel in plain words. No forms, no scores.</p></div></li>
+        <li><span class="f-ico green"><svg><use href="#i-plan"/></svg></span><div><b>Find out if a treatment helps</b><p>Compare your skin and symptoms before and since you started a cream, medicine or supplement.</p></div></li>
+        <li><span class="f-ico purple"><svg><use href="#i-patterns"/></svg></span><div><b>See your patterns</b><p>What keeps coming back, what shows up together, what follows your cycle.</p></div></li>
+        <li><span class="f-ico red"><svg><use href="#i-doctor"/></svg></span><div><b>Bring it to your doctor</b><p>Months of notes on one page, with questions to ask.</p></div></li>
+      </ul>
+      <div class="welcome-actions">
+        <button id="w-start" class="btn primary large">Start my diary</button>
+        <button id="w-example" class="btn plain">See an example first</button>
+      </div>
+      <p class="fineprint">Not medical advice. On this public demo, diaries are deleted after 24 hours without use.</p>
     </div>
-    <div class="account">
-      <a id="report-link" class="report-link" href="/report" target="_blank" rel="noopener">Visit report <span aria-hidden="true">↗</span></a>
-      <button id="account-btn" class="text-btn">Sign in</button>
-      <button id="settings-btn" class="text-btn">Settings</button>
+    <div class="welcome-card" data-step="2" hidden>
+      <h1>Two quick questions</h1>
+      <p class="welcome-sub">Both are optional and can be changed later in Settings.</p>
+      <form id="w-form" class="group-list">
+        <label class="row-item switch-row"><span><b>Track my period</b><small>Shows symptoms that follow your cycle.</small></span><input type="checkbox" name="track_cycle" class="switch" /></label>
+        <label class="row-item input-row"><span><b>Your city</b><small>Adds daily weather, so pressure and heat can be checked as triggers.</small></span><input name="city" placeholder="e.g. Chicago" maxlength="120" autocomplete="address-level2" /></label>
+      </form>
+      <div class="welcome-actions">
+        <button id="w-done" class="btn primary large">Continue</button>
+        <button id="w-back" class="btn plain">Back</button>
+      </div>
     </div>
-  </header>
-
-  <nav class="tabs" aria-label="Sections">
-    <a href="#today" data-tab="today">Today</a>
-    <a href="#overtime" data-tab="overtime">Over time</a>
-    <a href="#insights" data-tab="insights">Insights</a>
-    <a href="#plan" data-tab="plan">Plan</a>
-    <a href="#ask" data-tab="ask">Ask</a>
-  </nav>
-
-  <div id="demo-bar" class="demo-bar" hidden>
-    <span>You're looking at a <b>synthetic</b> diary.</span>
-    <label>Diary <select id="persona" aria-label="Synthetic demo diary"></select></label>
-    <button id="load" class="text-btn">Open</button>
-    <span class="sep">·</span>
-    <button id="start-own" class="text-btn">Start my own diary</button>
   </div>
 
-  <main>
-    <!-- ======================================================== TODAY -->
-    <section id="tab-today" class="tab page" data-tab="today">
-      <div class="col-record">
-        <ol class="howto" aria-label="How it works">
-          <li><b>Write a line about your day.</b> Any symptom, however small. No scores needed. Quiet day? Tap “Nothing unusual today”.</li>
-          <li><b>The notebook connects the dots.</b> Over weeks it finds what keeps coming back, what shows up together, and what follows your cycle.</li>
-          <li><b>Take it to your doctor.</b> The visit report puts months of scattered symptoms on one page, with questions to ask.</li>
-        </ol>
-        <section class="entry" aria-labelledby="h-today">
-          <div class="section-head">
-            <h2 id="h-today">Today</h2>
-            <input type="date" id="log-date" aria-label="Entry date" />
-          </div>
-          <p class="long-date" id="long-date"></p>
-          <textarea id="log-text" rows="4" placeholder="Write it the way you'd say it. “Lower back ache, a blister on my tongue, slept 6 hours.”"></textarea>
-          <div class="entry-actions">
-            <button id="log-btn" class="ink-btn">Add to notebook</button>
-            <button id="quiet-btn" class="text-btn">Nothing unusual today</button>
-            <button id="period-btn" class="text-btn" hidden>My period started today</button>
-          </div>
-          <div id="log-result" class="log-result" aria-live="polite"></div>
-          <div id="followups" class="followups"></div>
-        </section>
+  <!-- ============================================================ APP -->
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="mini-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 18h5l2-6 4 10 2-4h5"/></svg></span>Symptom Notebook</div>
+      <nav class="side-nav" aria-label="Sections">
+        <a href="#today" data-view="today"><svg><use href="#i-today"/></svg>Today</a>
+        <a href="#patterns" data-view="patterns"><svg><use href="#i-patterns"/></svg>Patterns</a>
+        <a href="#insights" data-view="insights"><svg><use href="#i-insights"/></svg>Insights</a>
+        <a href="#plan" data-view="plan"><svg><use href="#i-plan"/></svg>Treatments</a>
+        <a href="#doctor" data-view="doctor"><svg><use href="#i-doctor"/></svg>For your doctor</a>
+      </nav>
+      <button class="side-ask" data-open-ask><svg><use href="#i-ask"/></svg>Ask the notebook</button>
+      <div class="side-foot">
+        <button class="side-link" data-open-settings><svg><use href="#i-gear"/></svg>Settings</button>
+        <button class="side-link" data-open-account><svg><use href="#i-person"/></svg><span class="account-label">Sign in</span></button>
+      </div>
+    </aside>
 
-        <section class="record" aria-labelledby="h-record">
-          <div class="section-head">
-            <h2 id="h-record">The record</h2>
-            <span id="chart-sub" class="caption"></span>
-          </div>
-          <figure>
-            <div id="chart"></div>
-            <figcaption class="legend">
-              <span><i class="k-line"></i>worst symptom, 0–10</span>
-              <span><i class="k-dot"></i>bad day</span>
-              <span><i class="k-bar"></i>exertion</span>
-              <span><i class="k-flag"></i>flagged for doctor</span>
-              <span id="legend-exp" hidden><i class="k-exp"></i><span id="legend-exp-label"></span></span>
-            </figcaption>
-          </figure>
-          <p class="caption" id="chart-note">Click any day to flag it for your next appointment.</p>
-          <div class="ledger-wrap">
-            <table class="ledger" aria-label="Daily log">
-              <thead>
-                <tr><th>Date</th><th class="num">Worst</th><th>Symptoms</th><th class="num">Sleep</th><th class="num">Exert.</th><th>Food &amp; meds</th><th class="flag-col"><span class="sr">Flag</span></th></tr>
-              </thead>
-              <tbody id="ledger"></tbody>
-            </table>
-          </div>
-        </section>
+    <main class="content" id="content">
+      <div id="example-banner" class="banner" hidden>
+        <span class="banner-text">You're viewing an <b>example diary</b> with made-up data.</span>
+        <span class="banner-actions"><button id="b-own" class="btn small primary">Start my own diary</button><button id="b-switch" class="btn small plain">Other examples</button></span>
       </div>
 
-      <aside class="col-notes">
-        <section aria-labelledby="h-outlook">
-          <h2 id="h-outlook">Tomorrow</h2>
-          <div id="outlook" class="outlook"></div>
-        </section>
-        <section aria-labelledby="h-progress">
-          <h2 id="h-progress">How much the notebook can see</h2>
-          <div id="progress" class="progress"></div>
-        </section>
-        <section class="memory" aria-labelledby="h-mem">
-          <h2 id="h-mem">What the notebook remembers</h2>
-          <ol id="facts" class="facts"></ol>
-          <details class="history">
-            <summary>Change history</summary>
-            <ul id="events" class="events"></ul>
-          </details>
-        </section>
-      </aside>
-    </section>
+      <!-- ======================================================== TODAY -->
+      <section class="view" data-view="today">
+        <header class="view-head">
+          <p class="eyebrow" id="today-date"></p>
+          <h1>Today</h1>
+          <div class="head-tools mobile-only"><button class="icon-btn" data-open-settings aria-label="Settings"><svg><use href="#i-gear"/></svg></button></div>
+        </header>
 
-    <!-- ======================================================== OVER TIME -->
-    <section id="tab-overtime" class="tab wide" data-tab="overtime" hidden>
-      <div class="section-head"><h2>Over time</h2><span id="ot-period" class="caption"></span></div>
-      <p class="tabnote">Every symptom you've logged, on one timeline, grouped by part of the body. This is where scattered symptoms start to make sense together.</p>
-      <p class="lede" id="ot-lede"></p>
-      <div id="ot-discuss"></div>
-      <figure class="timeline-fig"><div id="ot-timeline"></div>
-        <figcaption class="caption">Each dot is a day the symptom was logged. Shaded bands: two days before to three days after a period starts. Unlogged days are unknown, not symptom-free.</figcaption></figure>
-      <div class="two-col">
-        <div><h3>Symptoms, most recurrent first</h3><div id="ot-table"></div></div>
-        <div>
-          <h3>Symptoms that come together</h3><div id="ot-pairs"></div>
-          <h3>Menstrual cycle</h3><div id="ot-cycle"></div>
+        <article class="card composer" id="composer">
+          <label for="log-text" class="composer-q" id="composer-q">How are you feeling today?</label>
+          <textarea id="log-text" rows="3" placeholder="Write it the way you'd say it, e.g. “Itchy patches on my arms, used tacrolimus, slept 6 hours.”"></textarea>
+          <div class="chips" id="quick-chips" aria-label="Quick add"></div>
+          <div class="composer-foot">
+            <label class="date-pill"><span id="date-pill-label">Today</span><input type="date" id="log-date" aria-label="Change date" /></label>
+            <div class="composer-actions">
+              <button id="quiet-btn" class="btn secondary">Nothing unusual</button>
+              <button id="log-btn" class="btn primary">Save</button>
+            </div>
+          </div>
+          <button id="period-btn" class="link-btn period-btn" hidden>My period started today</button>
+        </article>
+
+        <article class="card saved" id="saved" hidden></article>
+        <div id="followups"></div>
+        <div id="today-alert"></div>
+
+        <article class="card" id="month-card">
+          <div class="card-head"><h2>Last 30 days</h2><a href="#patterns" class="see-all">See patterns<svg><use href="#i-chev"/></svg></a></div>
+          <div id="month" class="month"></div>
+          <div class="month-legend"><span><i class="lg sev-low"></i>Mild</span><span><i class="lg sev-mid"></i>Moderate</span><span><i class="lg sev-hi"></i>Bad day</span><span><i class="lg quiet"></i>Nothing unusual</span><span><i class="lg none"></i>Not logged</span></div>
+          <p class="hint">Tap a day to see it, add to it, or flag it for your doctor.</p>
+        </article>
+
+        <div class="grid-2">
+          <article class="card" id="highlights-card">
+            <div class="card-head"><h2>Worth a look</h2></div>
+            <div id="highlights"></div>
+          </article>
+          <article class="card" id="record-card">
+            <div class="card-head"><h2>Your record</h2></div>
+            <div id="record"></div>
+          </article>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ======================================================== INSIGHTS -->
-    <section id="tab-insights" class="tab wide" data-tab="insights" hidden>
-      <div class="section-head"><h2>Insights</h2>
-        <span class="caption"><button id="rerun" class="text-btn">Refresh</button></span></div>
-      <p class="tabnote">What might be behind your symptoms, ranked by how strong the evidence is, with published studies alongside. These are leads to test or to discuss with a clinician, not a diagnosis.</p>
-      <div id="crew" class="crew"></div>
-      <div id="insights-body" class="insights"><p class="caption">Opening…</p></div>
-      <details class="agentlog"><summary>How the notebook worked this out</summary><ol id="agentlog"></ol></details>
-    </section>
+      <!-- ======================================================== PATTERNS -->
+      <section class="view" data-view="patterns" hidden>
+        <header class="view-head">
+          <p class="eyebrow" id="pt-range"></p>
+          <h1>Patterns</h1>
+          <p class="view-sub">Everything you've logged, side by side. Small symptoms often make more sense together.</p>
+        </header>
+        <div id="pt-body"></div>
+      </section>
 
-    <!-- ======================================================== PLAN -->
-    <section id="tab-plan" class="tab wide" data-tab="plan" hidden>
-      <div class="section-head"><h2>Your plan</h2></div>
-      <p class="tabnote">What you take and whether it seems to help, plus small, safe experiments you can try one at a time. Nothing here changes a medication.</p>
-      <div id="review" class="review"></div>
-      <div id="plan-body"></div>
-    </section>
+      <!-- ======================================================== INSIGHTS -->
+      <section class="view" data-view="insights" hidden>
+        <header class="view-head">
+          <p class="eyebrow">Possible explanations</p>
+          <h1>Insights</h1>
+          <p class="view-sub">What might be behind your symptoms, ranked by how strong the evidence is. These are leads to test or to discuss, not a diagnosis.</p>
+        </header>
+        <div id="in-body"></div>
+      </section>
 
-    <!-- ======================================================== ASK -->
-    <section id="tab-ask" class="tab page" data-tab="ask" hidden>
-      <div class="col-record">
-        <div id="messages" class="transcript" aria-live="polite"></div>
-        <form id="chat-form" class="ask">
-          <label for="chat-input" class="sr">Ask or log</label>
-          <input id="chat-input" autocomplete="off" placeholder="Ask about your record, or just tell it how today went…" />
-          <button type="submit" class="text-btn">Send</button>
-        </form>
-      </div>
-      <aside class="col-notes">
-        <h2>Try</h2>
-        <div id="suggestions" class="suggestions">
+      <!-- ======================================================== PLAN -->
+      <section class="view" data-view="plan" hidden>
+        <header class="view-head">
+          <p class="eyebrow">Is it working?</p>
+          <h1>Treatments</h1>
+          <p class="view-sub">Creams, medicines and supplements you use, and whether your symptoms changed since you started. Plus small, safe experiments to try one at a time. Nothing here tells you to change a medication.</p>
+        </header>
+        <div id="pl-body"></div>
+      </section>
+
+      <!-- ======================================================== DOCTOR -->
+      <section class="view" data-view="doctor" hidden>
+        <header class="view-head">
+          <p class="eyebrow">Before your appointment</p>
+          <h1>For your doctor</h1>
+          <p class="view-sub">A short visit goes further when months of small symptoms are on one page.</p>
+        </header>
+        <div id="dr-body"></div>
+      </section>
+
+      <footer class="foot">
+        <p>Symptom Notebook helps you organize what you notice. It is not medical advice and does not diagnose. If you have urgent symptoms, contact emergency services.</p>
+        <p><a href="/privacy">Privacy</a><span class="dot">·</span><span id="mode"></span></p>
+      </footer>
+    </main>
+
+    <nav class="tabbar" aria-label="Sections">
+      <a href="#today" data-view="today"><svg><use href="#i-today"/></svg><span>Today</span></a>
+      <a href="#patterns" data-view="patterns"><svg><use href="#i-patterns"/></svg><span>Patterns</span></a>
+      <a href="#insights" data-view="insights"><svg><use href="#i-insights"/></svg><span>Insights</span></a>
+      <a href="#plan" data-view="plan"><svg><use href="#i-plan"/></svg><span>Treatments</span></a>
+      <a href="#doctor" data-view="doctor"><svg><use href="#i-doctor"/></svg><span>Doctor</span></a>
+    </nav>
+    <button class="ask-fab" data-open-ask aria-label="Ask the notebook"><svg><use href="#i-ask"/></svg><span>Ask</span></button>
+  </div>
+
+  <!-- ============================================================ ASK PANEL -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside id="ask" class="ask-panel" aria-label="Ask the notebook" aria-hidden="true">
+    <header class="panel-head">
+      <div><h2>Ask</h2><p>Questions about your record, or tell it how today went.</p></div>
+      <button class="icon-btn" id="ask-close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </header>
+    <div id="messages" class="messages" aria-live="polite">
+      <div class="ask-empty" id="ask-empty">
+        <p class="ask-empty-title">Try asking</p>
+        <div class="suggest" id="suggestions">
           <button>Why do I keep getting mouth ulcers?</button>
           <button>What should I tell my doctor?</button>
-          <button>What does research say about my symptoms?</button>
-          <button>Make me a plan</button>
-          <button>Is my plan working?</button>
           <button>What tends to come before my bad days?</button>
+          <button>Is my plan working?</button>
+          <button>Does probiotic seem to help?</button>
+          <button>What does research say about my symptoms?</button>
           <button>Back ache and a blister on my tongue today</button>
-          <button>Should I stop taking my meds?</button>
         </div>
-        <p class="caption crew-note">Ask a question or describe your day in plain words. Each message goes to the right specialist in the notebook. Every number is calculated and checked, and every study cited is a real paper.</p>
-      </aside>
-    </section>
-  </main>
-
-  <footer class="colophon">
-    <p>Not medical advice and not a diagnosis. It helps you organize what you notice and bring it to a clinician. If you have urgent symptoms, contact emergency services.</p>
-    <p><a href="/privacy">Privacy</a> · <span id="mode"></span></p>
-  </footer>
-
-  <!-- settings -->
-  <dialog id="settings" class="sheet">
-    <form method="dialog" class="sheet-head"><h2>Settings</h2><button class="text-btn" value="close">Close</button></form>
-    <form id="profile-form" class="fields">
-      <label>What you're tracking <input name="condition" placeholder="e.g. no diagnosis yet, long COVID, migraine" maxlength="120" /></label>
-      <label>Your own symptom names <input name="tracked_symptoms" placeholder="comma separated, e.g. cheilitis, jaw pain" /></label>
-      <label>City, for weather <input name="city" placeholder="e.g. Chicago" maxlength="120" /><small>Daily pressure, temperature and humidity are added from Open-Meteo, so weather can be tested as a trigger.</small></label>
-      <label class="check"><input type="checkbox" name="track_cycle" /> Track my menstrual cycle</label>
-      <div id="cycle-box" class="cycle-box" hidden>
-        <div class="row"><input type="date" id="cycle-date" aria-label="Period start date" /><button type="button" id="cycle-add" class="text-btn">Add period start</button></div>
-        <ul id="cycle-list" class="chips"></ul>
+        <p class="hint">Each message goes to the right specialist. Numbers are calculated and checked, and every study cited is a real paper.</p>
       </div>
-      <div class="row"><button class="ink-btn" type="submit">Save</button><span id="profile-msg" class="caption"></span></div>
-    </form>
-    <h3>Your data</h3>
-    <p class="caption">Export everything the notebook holds about you as JSON, or delete it. Deletion is permanent.</p>
-    <div class="row"><a id="export-link" class="text-btn" href="/api/export">Export my data</a><button id="delete-btn" class="text-btn danger">Delete everything</button></div>
-  </dialog>
-
-  <!-- account -->
-  <dialog id="auth" class="sheet narrow">
-    <form method="dialog" class="sheet-head"><h2 id="auth-title">Sign in</h2><button class="text-btn" value="close">Close</button></form>
-    <div id="auth-signed-in" hidden>
-      <p>Signed in as <b id="auth-email"></b>.</p>
-      <button id="logout-btn" class="text-btn">Sign out</button>
     </div>
-    <form id="auth-form" class="fields">
-      <label>Email <input name="email" type="email" autocomplete="email" required /></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" minlength="10" required /><small>At least 10 characters.</small></label>
-      <label class="check" id="keep-row" hidden><input type="checkbox" name="keep" checked /> Keep the diary I started in this browser</label>
-      <div class="row"><button class="ink-btn" type="submit" id="auth-submit">Sign in</button><button type="button" class="text-btn" id="auth-switch">Create an account instead</button></div>
-      <p id="auth-msg" class="caption"></p>
+    <form id="chat-form" class="composer-bar">
+      <label for="chat-input" class="sr">Message</label>
+      <input id="chat-input" autocomplete="off" placeholder="Ask anything about your record" />
+      <button type="submit" class="send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+    </form>
+  </aside>
+
+  <!-- ============================================================ DAY SHEET -->
+  <dialog id="day-sheet" class="sheet">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head"><h2 id="ds-title"></h2><button class="icon-btn" value="close" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <div id="ds-body"></div>
+  </dialog>
+
+  <!-- ============================================================ SETTINGS -->
+  <dialog id="settings" class="sheet">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head"><h2>Settings</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <form id="profile-form">
+      <p class="group-label">About you</p>
+      <div class="group-list">
+        <label class="row-item input-row"><span><b>What you're tracking</b></span><input name="condition" placeholder="e.g. no diagnosis yet" maxlength="120" /></label>
+        <label class="row-item input-row"><span><b>Your own symptom words</b><small>Comma separated, e.g. cheilitis, jaw pain</small></span><input name="tracked_symptoms" placeholder="Optional" /></label>
+        <label class="row-item input-row"><span><b>City</b><small>For daily weather from Open-Meteo</small></span><input name="city" placeholder="Optional" maxlength="120" /></label>
+        <label class="row-item switch-row"><span><b>Track my period</b></span><input type="checkbox" name="track_cycle" class="switch" /></label>
+      </div>
+      <div id="cycle-box" hidden>
+        <p class="group-label">Period start dates</p>
+        <div class="group-list">
+          <div class="row-item"><input type="date" id="cycle-date" aria-label="Period start date" /><button type="button" id="cycle-add" class="btn small secondary">Add</button></div>
+          <ul id="cycle-list" class="cycle-list"></ul>
+        </div>
+      </div>
+      <div class="sheet-actions"><span id="profile-msg" class="hint"></span><button class="btn primary" type="submit">Save</button></div>
+    </form>
+    <p class="group-label">What the notebook remembers</p>
+    <ul id="facts" class="group-list facts"></ul>
+    <p class="group-label">Your data</p>
+    <div class="group-list">
+      <button class="row-item action-row" id="export-btn">Export my data<svg><use href="#i-chev"/></svg></button>
+      <button class="row-item action-row danger" id="delete-btn">Delete everything</button>
+    </div>
+    <p class="hint pad">Export gives you everything the notebook holds about you as a JSON file. Deletion is permanent.</p>
+  </dialog>
+
+  <!-- ============================================================ EXAMPLES -->
+  <dialog id="examples" class="sheet narrow">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head"><h2>Example diaries</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <p class="hint pad">Each one is made-up data with a known pattern planted in it, so you can see what the notebook finds.</p>
+    <div id="example-list" class="group-list"></div>
+  </dialog>
+
+  <!-- ============================================================ ACCOUNT -->
+  <dialog id="auth" class="sheet narrow">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head"><h2 id="auth-title">Sign in</h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <div id="auth-signed-in" hidden>
+      <p class="pad">Signed in as <b id="auth-email"></b>.</p>
+      <div class="sheet-actions"><button id="logout-btn" class="btn secondary">Sign out</button></div>
+    </div>
+    <form id="auth-form">
+      <div class="group-list">
+        <label class="row-item input-row"><span><b>Email</b></span><input name="email" type="email" autocomplete="email" required /></label>
+        <label class="row-item input-row"><span><b>Password</b><small>At least 10 characters</small></span><input name="password" type="password" autocomplete="current-password" minlength="10" required /></label>
+        <label class="row-item switch-row" id="keep-row" hidden><span><b>Keep the diary in this browser</b></span><input type="checkbox" name="keep" class="switch" checked /></label>
+      </div>
+      <p id="auth-msg" class="hint pad"></p>
+      <div class="sheet-actions"><button type="button" class="btn plain" id="auth-switch">Create an account</button><button class="btn primary" type="submit" id="auth-submit">Sign in</button></div>
     </form>
   </dialog>
 
-  <script src="/static/app.js?v=7"></script>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>
